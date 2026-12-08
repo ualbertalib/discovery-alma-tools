@@ -1,58 +1,83 @@
-import os
-import pytest
+"""Regression tests for the bib validator and correction engine.
+
+Mirrors the flow in create_regression_test.py, which generates the expected
+results stored in tests/regression tests/test libraries/default.json:
+  1. tag every datafield/subfield with an id
+  2. validate as "indexcat"
+  3. route each error to its correction
+  4. re-validate as "regular"
+
+Expected errors may be stored as dicts that carry datafield/subfield ids.
+Those ids are random UUIDs that are generated on every run, so only the
+error messages are compared.
+
+Run from the bib_marc_validator/ folder:
+    PYTHONPATH=".:.." python -m pytest tests/marc_correction_tests.py
+"""
 import json
+
+import pytest
+
 from bib_marc_validator.bib_validator import validate_marcxml_record
-from bib_marc_validator.bib_xml_corrections import correct_marc_error
-from xml_formatters import format_xml
+from bib_marc_validator.bib_xml_corrections import route_marc_error
+from xml_formatters import add_id_to_each_tag
 
-with open("tests/regression tests/test libraries/default.json", "r") as file:
-    tests_file = json.load(file)
+TEST_LIBRARY = "tests/regression tests/test libraries/default.json"
 
-tests = list()
-for key in tests_file:
-    print(key)
-    test = tests_file[key]
-    with open(test['input_filepath'], "rb") as file:
-        tests.append((
-            file.read(),
-            test["input_filepath"],
-            test["errors_before_correction"],
-            test["errors_not_solved"],
-            test["errors_solved"]
+
+def error_messages(errors):
+    """Return the sorted, de-duplicated messages from a list of str/dict errors."""
+    messages = set()
+    for error in errors:
+        if isinstance(error, dict):
+            messages.add(error.get("error", "Unknown error"))
+        else:
+            messages.add(str(error))
+    return sorted(messages)
+
+
+def load_cases():
+    with open(TEST_LIBRARY, "r", encoding="utf-8") as file:
+        library = json.load(file)
+
+    cases = []
+    for name, case in library.items():
+        cases.append(pytest.param(
+            case["input_filepath"],
+            case["errors_before_correction"],
+            case["errors_not_solved"],
+            case["errors_solved"],
+            id=name,
         ))
+    return cases
+
 
 @pytest.mark.parametrize(
-    "xml_payload_input, xml_payload_location, errors_before_correction, errors_not_solved, errors_solved",
-    tests
+    "input_filepath, errors_before_correction, errors_not_solved, errors_solved",
+    load_cases(),
 )
-def test_corrections_engine(xml_payload_input,
-                            xml_payload_location,
+def test_corrections_engine(input_filepath,
                             errors_before_correction,
                             errors_not_solved,
                             errors_solved):
-    
-    # First gather the errors represented in the input
-    errors_found_1 = validate_marcxml_record(xml_payload_input)
-    errors_found_1 = sorted(list(set(errors_found_1)))
-    errors_before_correction = sorted(errors_before_correction)
+    with open(input_filepath, "rb") as file:
+        xml_string = file.read().decode("utf-8")
 
-    # Test that validator works as normal
-    assert errors_found_1 == errors_before_correction
-    
-    updated_xml_string = xml_payload_input
+    xml_string = add_id_to_each_tag(xml_string)
 
-    # Correct the errors (as many as possible)
-    for error in errors_found_1:
-        updated_xml_string = correct_marc_error(error, updated_xml_string)
-    
-    # Get the errors after correction
-    errors_found_2 = validate_marcxml_record(updated_xml_string)
-    errors_found_2 = sorted(list(set(errors_found_2)))
-    errors_not_solved = sorted(errors_not_solved)
-    assert errors_found_2 == errors_not_solved
+    # Validator finds the expected errors
+    _, errors_found = validate_marcxml_record(xml_string, "indexcat")
+    assert error_messages(errors_found) == error_messages(errors_before_correction)
 
-    errors_actually_solved =  [error for error in errors_found_1 if error not in errors_found_2]
+    # Correct as many errors as possible
+    for error in errors_found:
+        xml_string = route_marc_error(error, xml_string)
 
-    errors_actually_solved = sorted(errors_actually_solved)
-    errors_solved = sorted(errors_solved)
-    assert errors_actually_solved == errors_solved
+    # Only the expected errors remain
+    _, errors_remaining = validate_marcxml_record(xml_string, "regular")
+    assert error_messages(errors_remaining) == error_messages(errors_not_solved)
+
+    # And the expected errors were solved
+    remaining = set(error_messages(errors_remaining))
+    errors_actually_solved = [e for e in error_messages(errors_found) if e not in remaining]
+    assert errors_actually_solved == error_messages(errors_solved)

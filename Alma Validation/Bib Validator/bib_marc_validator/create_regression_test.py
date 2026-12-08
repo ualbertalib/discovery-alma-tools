@@ -37,7 +37,7 @@ with open(filepath, "rb") as f:
 # Validate the errored file
 xml_string = add_id_to_each_tag(xml_string)
 
-errors = validate_marcxml_record(xml_string, "indexcat")
+_, errors = validate_marcxml_record(xml_string, "indexcat")
 # errors = sorted(list(errors)) # Remove duplicates
 print("Errors found in given XML:")
 print_errors(errors)
@@ -48,7 +48,7 @@ print("Correcting errors...")
 xml_string = correct_errors(errors, xml_string)
 
 # Validate the corrected file
-sticky_errors = validate_marcxml_record(xml_string, "regular")
+_, sticky_errors = validate_marcxml_record(xml_string, "regular")
 # sticky_errors = sorted(list(set(sticky_errors))) # Remove duplicates
 
 
