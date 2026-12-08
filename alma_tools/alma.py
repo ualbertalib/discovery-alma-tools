@@ -14,6 +14,11 @@ MMS_ID_RE = re.compile(r"^\d{6,25}$")
 RETRIES = 4
 
 
+# The permission name in the Developer Network for each API path, for error hints.
+API_AREAS = {"bibs": "Bibs", "conf": "Configuration", "electronic": "Electronic Resources",
+             "acq": "Acquisitions", "items": "Bibs"}
+
+
 class AlmaError(Exception):
     """Alma refused or failed a request."""
 
@@ -51,7 +56,9 @@ def error_from_response(resp: requests.Response) -> AlmaError:
             message = resp.text[:300]
 
     if resp.status_code in (401, 403) or code == "UNAUTHORIZED":
-        hint = " Check that the API key is correct and has permission for this API (Bibs read or read/write)."
+        area = API_AREAS.get(resp.url.split("/almaws/v1/", 1)[-1].split("/", 1)[0].split("?", 1)[0], "")
+        hint = (" Check that the API key is correct and has permission for this API"
+                + (f" ({area} read or read/write)." if area else "."))
     elif code in ("402203", "402204", "60123") or resp.status_code == 404:
         hint = " The record may not exist in this environment."
     else:
@@ -65,10 +72,10 @@ class AlmaClient:
     """Talks to one Alma environment with one API key."""
 
     def __init__(self, api_base: str, api_key: str, session: requests.Session | None = None,
-                 timeout: float = 60, sleep=time.sleep):
+                 timeout: float = 60, sleep=None):
         self.base = api_base.rstrip("/")
         self.timeout = timeout
-        self.sleep = sleep
+        self.sleep = sleep or time.sleep
         self.session = session or requests.Session()
         self.session.headers.update({"Authorization": f"apikey {api_key}"})
 
@@ -110,3 +117,31 @@ class AlmaClient:
                             headers={"Accept": "application/xml"})
         root = ET.fromstring(resp.content)
         return [ET.tostring(b, encoding="unicode") for b in root.iter("bib")]
+
+    # ------------------------------------------------------------ sets (need "Configuration" permission)
+
+    def get_set(self, set_id: str) -> dict:
+        return self.request("GET", f"conf/sets/{set_id}", headers={"Accept": "application/json"}).json()
+
+    def set_members(self, set_id: str, page: int = 100) -> list[str]:
+        """Every member ID of a set, in order. Raises AlmaError if any page can't be read."""
+        ids, offset = [], 0
+        while True:
+            data = self.request("GET", f"conf/sets/{set_id}/members", params={"limit": page, "offset": offset},
+                                headers={"Accept": "application/json"}).json()
+            members = data.get("member") or []
+            ids += [str(m["id"]) for m in members if m.get("id")]
+            total = int((data.get("total_record_count") or 0))
+            offset += page
+            if not members or offset >= total:
+                return ids
+
+    def create_itemized_set(self, name: str, description: str, content: str) -> dict:
+        body = {"name": name, "description": description, "type": {"value": "ITEMIZED"},
+                "content": {"value": content}, "private": {"value": "false"}}
+        return self.request("POST", "conf/sets", json=body, headers={"Accept": "application/json"}).json()
+
+    def add_set_members(self, set_id: str, ids: list[str]) -> dict:
+        body = {"members": {"member": [{"id": i} for i in ids]}}
+        return self.request("POST", f"conf/sets/{set_id}", params={"op": "add_members"}, json=body,
+                            headers={"Accept": "application/json"}).json()

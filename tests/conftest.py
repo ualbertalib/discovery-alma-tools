@@ -22,3 +22,10 @@ def isolated_settings(tmp_path, monkeypatch):
 @pytest.fixture
 def settings():
     return config.load_settings()
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    """Retries wait between attempts; not in tests."""
+    import time
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
