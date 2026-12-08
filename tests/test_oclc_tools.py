@@ -107,6 +107,9 @@ def test_normalize_generic_and_nlm_options():
     assert "650" not in tags and "856" not in tags and "950" in tags
     assert {"041", "044", "992", "993", "997", "999"} <= set(tags)
     assert tags == sorted(tags)
+    assert nlm.find("datafield[@tag='999']/subfield").text == "ZZZ"
+    ebook = ET.fromstring(oclc.normalize(marcxml(42), nlm_fields=True, local_999="WTC"))
+    assert ebook.find("datafield[@tag='999']/subfield").text == "WTC"
     assert nlm.find("datafield[@tag='044']/subfield").text == "New York (State)" or \
         nlm.find("datafield[@tag='044']/subfield").text == "United States"
 

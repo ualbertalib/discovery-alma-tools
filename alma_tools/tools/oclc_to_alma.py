@@ -287,7 +287,7 @@ class OclcEbookBatch(Tool):
                     continue
                 c = choice.chosen
                 record = normalize(choice.marcxml, bool(ctx.params.get("nlm_cleanup")),
-                                   bool(ctx.params.get("nlm_fields")), extra)
+                                   bool(ctx.params.get("nlm_fields")), extra, local_999="WTC")
                 doi, url = doi_and_url(choice.marcxml)
                 (folder / f"{number}.xml").write_text(record, encoding="utf-8")
                 plan.append({"row": number, "isbn": isbn, "title": c["title"], "doi": doi, "oclc": c["oclc_number"]})
