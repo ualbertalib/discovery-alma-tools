@@ -11,9 +11,9 @@ it tags every field with an id before validating, so the corrections that target
 particular field (correct_marc_error_precise) work; the ids are removed before saving.
 """
 
-import difflib
 
 from ... import marc
+from ...marc import changes, fields_changed
 from ...registry import Context, Field, Result, Tool, ToolError
 from ...runs import audit
 from .engine.bib_validator import validate_marcxml_record
@@ -65,18 +65,6 @@ def check(record_xml: str, rules: str) -> dict:
     _, remaining = validate_marcxml_record(corrected, rules) if auto else (True, errors)
     return {"should_validate": True, "errors": unique_messages(errors), "auto": unique_messages(auto),
             "manual": unique_messages(manual), "corrected": corrected, "remaining": unique_messages(remaining)}
-
-
-def changes(before_xml: str, after_xml: str) -> list[str]:
-    """The fields that differ, as "- old" / "+ new" lines."""
-    diff = difflib.unified_diff(marc.field_lines(before_xml), marc.field_lines(after_xml), lineterm="", n=0)
-    return [line for line in diff if line[:1] in "+-" and not line.startswith(("+++", "---"))]
-
-
-def fields_changed(diff: list[str]) -> str:
-    """ "1 field" / "3 fields": how many fields a list of - / + lines touches."""
-    n = max(sum(1 for d in diff if d.startswith("-")), sum(1 for d in diff if d.startswith("+")))
-    return f"{n} field" + ("" if n == 1 else "s")
 
 
 class BibValidator(Tool):

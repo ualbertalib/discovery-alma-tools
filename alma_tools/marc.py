@@ -5,6 +5,7 @@ MARC namespace. The validator works on a namespaced record, so record_from_bib()
 adds the namespace and bib_with_record() removes it again before saving.
 """
 
+import difflib
 from xml.etree import ElementTree as ET
 
 MARC_NS = "http://www.loc.gov/MARC21/slim"
@@ -101,3 +102,15 @@ def first_subfield(record_xml: str, tag: str, code: str) -> str | None:
                 if _local(sf.tag) == "subfield" and sf.get("code") == code and sf.text:
                     return sf.text
     return None
+
+
+def changes(before_xml: str, after_xml: str) -> list[str]:
+    """The fields that differ, as "- old" / "+ new" lines."""
+    diff = difflib.unified_diff(field_lines(before_xml), field_lines(after_xml), lineterm="", n=0)
+    return [line for line in diff if line[:1] in "+-" and not line.startswith(("+++", "---"))]
+
+
+def fields_changed(diff: list[str]) -> str:
+    """ "1 field" / "3 fields": how many fields a list of - / + lines touches."""
+    n = max(sum(1 for d in diff if d.startswith("-")), sum(1 for d in diff if d.startswith("+")))
+    return f"{n} field" + ("" if n == 1 else "s")

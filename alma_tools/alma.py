@@ -103,3 +103,10 @@ class AlmaClient:
         resp = self.request("PUT", f"bibs/{mms_id}", data=bib_xml.encode("utf-8"),
                             headers={"Accept": "application/xml", "Content-Type": "application/xml"})
         return resp.content.decode("utf-8")
+
+    def find_bibs_by_other_id(self, other_system_id: str) -> list[str]:
+        """The <bib> XMLs Alma finds for an "other system ID" (e.g. an NLM UI held in 035), full records."""
+        resp = self.request("GET", "bibs", params={"other_system_id": other_system_id, "view": "full"},
+                            headers={"Accept": "application/xml"})
+        root = ET.fromstring(resp.content)
+        return [ET.tostring(b, encoding="unicode") for b in root.iter("bib")]
