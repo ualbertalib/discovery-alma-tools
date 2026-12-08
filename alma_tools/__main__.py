@@ -233,8 +233,10 @@ def main(argv=None) -> int:
 
     if args.command is None:
         print("Alma Tools. Run one with: python -m alma_tools <tool> --help\n")
-        for t in describe(settings, getpass.getuser())["tools"]:
-            print(f"  {t['slug']:<20} {t['category']}: {t['summary']}")
+        tools = describe(settings, getpass.getuser())["tools"]
+        width = max(len(t["slug"]) for t in tools)
+        for t in tools:
+            print(f"  {t['slug']:<{width}}  {t['category']}: {t['summary']}")
         return EXIT_OK
 
     if args.command == "describe":

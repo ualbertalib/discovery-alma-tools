@@ -145,3 +145,36 @@ class AlmaClient:
         body = {"members": {"member": [{"id": i} for i in ids]}}
         return self.request("POST", f"conf/sets/{set_id}", params={"op": "add_members"}, json=body,
                             headers={"Accept": "application/json"}).json()
+
+    # ------------------------------------------------------------ general XML calls (copy and create tools)
+
+    def get_xml(self, path: str, **params) -> str:
+        return self.request("GET", path, params=params or None,
+                            headers={"Accept": "application/xml"}).content.decode("utf-8")
+
+    def post_xml(self, path: str, xml: str, **params) -> str:
+        return self.request("POST", path, params=params or None, data=xml.encode("utf-8"),
+                            headers={"Accept": "application/xml", "Content-Type": "application/xml"}
+                            ).content.decode("utf-8")
+
+    def exists(self, path: str) -> bool:
+        """Whether GET path finds something (False if Alma says it doesn't exist)."""
+        try:
+            self.request("GET", path, headers={"Accept": "application/xml"})
+            return True
+        except AlmaError as e:
+            if e.status in (400, 404):
+                return False
+            raise
+
+    def get_all(self, path: str, element: str, page: int = 100) -> list[ET.Element]:
+        """Every <element> of a paged list such as bibs/{id}/portfolios (offset/limit, total_record_count)."""
+        found, offset = [], 0
+        while True:
+            root = ET.fromstring(self.request("GET", path, params={"offset": offset, "limit": page},
+                                              headers={"Accept": "application/xml"}).content)
+            items = root.findall(element)
+            found += items
+            offset += page
+            if not items or offset >= int(root.get("total_record_count", 0) or 0):
+                return found

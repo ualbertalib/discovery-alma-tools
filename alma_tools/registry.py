@@ -202,6 +202,7 @@ def all_tools() -> dict[str, Tool]:
     from .tools.bib_validator.tool import BibValidator
     from .tools.batch_sets import BatchSets
     from .tools.ceased_title import CeasedTitle
+    from .tools.copy_records import CopyAuthorityToProduction, CopyAuthorityToSandbox, CopyBibToSandbox
     from .tools.frequency_change import FrequencyChange
     from .tools.issn_update import IssnUpdate
     from .tools.record_download import RecordDownload
@@ -209,7 +210,8 @@ def all_tools() -> dict[str, Tool]:
     from .tools.unique_title_search import UniqueTitleSearch
     from .tools.url_redirect import UrlRedirect
     tools = [BasicConnection(), RecordDownload(), BibValidator(), UniqueTitleSearch(), UrlRedirect(),
-             CeasedTitle(), TitleChange(), IssnUpdate(), FrequencyChange(), BatchSets()]
+             CeasedTitle(), TitleChange(), IssnUpdate(), FrequencyChange(), BatchSets(),
+             CopyBibToSandbox(), CopyAuthorityToSandbox(), CopyAuthorityToProduction()]
     return {t.slug: t for t in tools}
 
 
