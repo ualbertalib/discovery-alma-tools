@@ -148,6 +148,13 @@ class Context:
         """The key check for the chosen environment (or the first one used)."""
         return self.key_checks.get(self.environment) or next(iter(self.key_checks.values()), None)
 
+    def oclc(self):
+        """The WorldCat client (one per step, so its sign-in is reused). ConfigError if OCLC isn't set up."""
+        from .oclc import OclcClient
+        if "oclc" not in self._clients:
+            self._clients["oclc"] = OclcClient(self.settings)
+        return self._clients["oclc"]
+
     def sru_url(self, environment: str | None = None) -> str:
         """The catalog's SRU address for an environment (checks its key first)."""
         env = environment or self.environment
@@ -176,6 +183,7 @@ class Tool:
     description = ""     # a paragraph above the form
     fields: tuple[Field, ...] = ()
     uses_alma = True     # adds the Sandbox/Production choice
+    uses_oclc = False    # needs OCLC_CLIENT_ID / OCLC_CLIENT_SECRET
     requires_production = False   # only for ALMA_PRODUCTION_USERS (tools that read or write Production),
                                   # and no environment choice: the tool decides which environments it uses
     writes_to_alma = False
@@ -193,7 +201,7 @@ class Tool:
                                      "listed by the administrator.").manifest())
         return {"slug": self.slug, "name": self.name, "category": self.category, "summary": self.summary,
                 "description": self.description, "writes_to_alma": self.writes_to_alma,
-                "requires_production": self.requires_production, "fields": fields}
+                "requires_production": self.requires_production, "uses_oclc": self.uses_oclc, "fields": fields}
 
 
 def all_tools() -> dict[str, Tool]:
@@ -205,13 +213,15 @@ def all_tools() -> dict[str, Tool]:
     from .tools.copy_records import CopyAuthorityToProduction, CopyAuthorityToSandbox, CopyBibToSandbox
     from .tools.frequency_change import FrequencyChange
     from .tools.issn_update import IssnUpdate
+    from .tools.oclc_to_alma import OclcBook, OclcEbookBatch, OclcJournal
     from .tools.record_download import RecordDownload
     from .tools.title_change import TitleChange
     from .tools.unique_title_search import UniqueTitleSearch
     from .tools.url_redirect import UrlRedirect
     tools = [BasicConnection(), RecordDownload(), BibValidator(), UniqueTitleSearch(), UrlRedirect(),
              CeasedTitle(), TitleChange(), IssnUpdate(), FrequencyChange(), BatchSets(),
-             CopyBibToSandbox(), CopyAuthorityToSandbox(), CopyAuthorityToProduction()]
+             CopyBibToSandbox(), CopyAuthorityToSandbox(), CopyAuthorityToProduction(),
+             OclcBook(), OclcJournal(), OclcEbookBatch()]
     return {t.slug: t for t in tools}
 
 

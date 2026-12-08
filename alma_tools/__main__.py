@@ -57,6 +57,9 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
         except ValueError as e:
             errors[f.name] = str(e)
 
+    if tool.uses_oclc and not settings.oclc_configured:
+        from .oclc import not_configured_message
+        errors["_"] = not_configured_message()
     environment = None
     if tool.requires_production and "production" not in settings.environments_for(user):
         errors["_"] = "This tool works with Alma Production, so it's only for people the administrator has listed."
@@ -136,6 +139,7 @@ def describe(settings: Settings, user: str) -> dict:
     return {
         "environments": environments,
         "keys_configured": {e: bool(settings.keys.get(e)) for e in environments},
+        "oclc_configured": settings.oclc_configured,
         "key_checks": {e: c for e, c in latest(settings).items() if e in environments},
         "tools": [t.manifest(environments) for t in tools],
     }

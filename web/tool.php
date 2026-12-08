@@ -98,6 +98,10 @@ page_start($tool['name'], $user);
 <div class="box warn"><span class="warn-text">This tool can change records in Alma.</span>
   It shows you exactly what would change and asks before saving anything.</div>
 <?php endif; ?>
+<?php if (!empty($tool['uses_oclc']) && empty(manifest($user)['oclc_configured'])): ?>
+<div class="box bad"><span class="bad-text">OCLC isn't set up yet.</span> This tool needs a WorldCat Metadata API key;
+  the administrator adds it to the project's .env file (OCLC_CLIENT_ID and OCLC_CLIENT_SECRET).</div>
+<?php endif; ?>
 <?php if (isset($errors['_'])): ?><div class="box bad"><span class="bad-text"><?= h($errors['_']) ?></span></div><?php endif; ?>
 <?php if (array_diff(array_keys($errors), ['_'])): ?><div class="box bad"><span class="bad-text">Please check the fields marked below.</span></div><?php endif; ?>
 
