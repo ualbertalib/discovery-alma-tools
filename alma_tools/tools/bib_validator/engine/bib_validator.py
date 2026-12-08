@@ -409,7 +409,17 @@ def validate_marcxml_record(marcxml_data, record_type):
                 if subfield.attrib['code'] == 'a' and subfield.text.endswith('.'):
                     errors.append(format_error(f"CATALOGER: Subfield a in field {datafield.attrib['tag']} should not end with a period.", datafield, subfield))
 
-            if datafield.attrib['ind1'] != ' ' or datafield.attrib['ind2'] != '2':
+            # UAL (cataloger, 2026-12-08): 655 should be _7 with a $2 naming the vocabulary;
+            # _2 (MeSH) is also acceptable and is left alone. NLM's rule wanted _2 only.
+            # 651 still follows NLM's rule until a cataloger answers for it.
+            if datafield.attrib['tag'] == '655':
+                has_source = any(sf.attrib['code'] == '2' and (sf.text or '').strip()
+                                 for sf in datafield.findall('{http://www.loc.gov/MARC21/slim}subfield'))
+                if datafield.attrib['ind1'] != ' ' or not (
+                        datafield.attrib['ind2'] == '2' or (datafield.attrib['ind2'] == '7' and has_source)):
+                    errors.append(format_error("CATALOGER: Field 655 indicators should be blank and 7 with a $2 "
+                                               "(blank and 2 is also acceptable).", datafield, None))
+            elif datafield.attrib['ind1'] != ' ' or datafield.attrib['ind2'] != '2':
                 errors.append(format_error(f"CATALOGER: Field {datafield.attrib['tag']} indicators should be blank and 2.", datafield, None))
                 
     # Check the first indicator of the 245 field

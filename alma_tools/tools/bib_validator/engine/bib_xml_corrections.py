@@ -1009,10 +1009,10 @@ def correct_marc_error_precise(error_message: str, datafield_id: str, subfield_i
         temp_subfield_val = re.sub(r'\.+$', '', temp_subfield_val)
         return precise_set_by_id(xml_string, subfield_id, temp_subfield_val)
     
-    if "indicators should be blank and 2." in error_message:
-        # Set indicators to blank and 2
-        xml_string = set_indicator_by_id(xml_string, datafield_id, "1", " ")
-        return set_indicator_by_id(xml_string, datafield_id, "2", "2")
+    # NLM's script also had a "fix" setting 651/655 indicators to blank and 2 (MeSH). It never
+    # took effect (the error carries no field id), and if it had it would relabel another
+    # vocabulary's heading (LCSH 651 _0, LCGFT 655 _7) as MeSH, so it is removed. The
+    # messages are left for a cataloger.
 
 
     return xml_string
