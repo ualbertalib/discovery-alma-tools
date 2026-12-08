@@ -200,7 +200,7 @@ def choose(oclc: OclcClient, kind: str, number: str, log=lambda m: None) -> Choi
 
 
 def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
-              extra_fields: list[tuple[str, list[tuple[str, str]]]] = ()) -> str:
+              extra_fields: list[tuple[str, list[tuple[str, str]]]] = (), local_999: str = "ZZZ") -> str:
     """The WorldCat record made ready for Alma, as a non-namespaced <record>.
 
     Always: the 001 loses its ocm/ocn/on prefix, 035s with "(OCoLC)ocm..." numbers are dropped,
@@ -208,7 +208,7 @@ def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
     nlm_cleanup: NLM's list of fields to remove (NLM_REMOVE, including 856 and 776) and its move of
                  subject headings (6XX) to the local 950.
     nlm_fields:  NLM's added fields: 041 and 044 $9 from the 008 if missing, and the local
-                 992 / 993-996 / 997 / 999 cataloging stamps.
+                 992 / 993-996 / 997 / 999 cataloging stamps (999 $a ZZZ; NLM's eBook script used WTC).
     extra_fields: more local fields (tag, subfields) to add, e.g. the eBook tool's 911/998.
     """
     record = parse_record(marcxml)
@@ -261,7 +261,7 @@ def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
         for tag in ("993", "994", "995", "996"):
             add(tag, [("a", "[CAT ONLY]"), ("b", today)])
         add("997", [("a", "[CAT ONLY]")])
-        add("999", [("a", "ZZZ")])
+        add("999", [("a", local_999)])
     for tag, subs in extra_fields:
         add(tag, subs)
 
