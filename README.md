@@ -4,7 +4,7 @@ A collection of practical Python tools for Ex Libris Alma workflows.
 
 This repository is designed for librarians, catalogers, metadata staff, and systems staff who want clear, documented scripts for validation, automation, lookup, set processing, and controlled testing.
 
-> **University of Alberta Library fork.** This fork adds **Alma Tools**, a web app that runs these workflows from a browser menu (`alma_tools/` and `web/`). See the [staff guide](docs/staff-guide.md), the [developer guide](docs/developer-guide.md) and [server installation](docs/server-installation.md). Tools available there so far: Basic Connection, Bib Validator and URL Redirect. The original standalone scripts below are unchanged.
+> **University of Alberta Library fork.** This fork adds **Alma Tools**, a web app that runs these workflows from a browser menu (`alma_tools/` and `web/`). See the [staff guide](docs/staff-guide.md), the [developer guide](docs/developer-guide.md) and [server installation](docs/server-installation.md). Every tool below is available there (Local Testing as **Record Download**; the Move tools as **Copy Bib to Sandbox**, **Copy Authority to Sandbox** and **Copy Authority to Production**), rewritten in `alma_tools/` with a check-before-saving step; NLM-only practice is optional. The original standalone scripts below are unchanged.
 
 ## Repository Areas
 

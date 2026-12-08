@@ -24,6 +24,8 @@ Python checks every permission itself, so the PHP pages are never the only safeg
 
 **Key check:** `ctx.client()` doesn't return a client until Alma confirms that the key belongs to the chosen environment (`alma_tools/keycheck.py`, using `environment_type` from `GET conf/general`). So every tool that talks to Alma through `ctx.client()` is protected, including actions like `apply`. A successful check is reused for `ALMA_KEY_CHECK_HOURS` (default 24) if the key's fingerprint (a SHA-256 of the API address and key, never the key itself) is unchanged. A changed key is checked on the next run, and failed checks are never reused. The result is saved in the step's status (shown on the run page) and in `runs/key_check.json` (shown on the menu). Alma reports `"sandbox"` for a Sandbox key (confirmed against UAL's sandbox on 2026-12-08). Production is expected to report `"production"`, but that hasn't been seen yet; any other value stops the run and shows what Alma said. URL Redirect doesn't use `ctx.client()`, because it only adds the key to Alma API URLs a spreadsheet already contains.
 
+**Catalog search (SRU):** Alma's REST API can't search by title or ISBN, so Unique Title Search and the OCLC tools' duplicate check use Alma's SRU service. Its address is built from the key check's answer: `<alma_url>view/sru/<institution code>` (`keycheck.sru_url`), unless `ALMA_SRU_URL_<ENVIRONMENT>` is set. SRU only works once an Alma administrator has added an SRU integration profile. On 2026-12-08 UAL's sandbox and production both answered HTTP 400 (not turned on), so `sru.py` explains that in its error.
+
 ## Working on your computer
 
 ```bash
@@ -33,16 +35,20 @@ python3 -m venv .venv
 .venv/bin/python -m pytest -q tests -k bib_validator_check_then_apply    # one test
 ```
 
-**Against a fake Alma (no API key needed):**
+**Against a fake Alma and a fake WorldCat (no keys needed):**
 
 ```bash
 .venv/bin/python dev/fake_alma.py                   # terminal 1: fake Alma on port 8098
-ALMA_DEV_USER=$USER ALMA_RUNS_DIR=/tmp/alma-runs ALMA_SANDBOX_KEY=fake \
+.venv/bin/python dev/fake_oclc.py                   # terminal 2: fake WorldCat on port 8097
+ALMA_DEV_USER=$USER ALMA_RUNS_DIR=/tmp/alma-runs \
+  ALMA_SANDBOX_KEY=fake ALMA_PRODUCTION_KEY=fake-production ALMA_PRODUCTION_USERS=$USER \
   ALMA_API_BASE=http://127.0.0.1:8098/almaws/v1 \
-  php -S 127.0.0.1:8099 -t web                      # terminal 2: open http://127.0.0.1:8099
+  OCLC_CLIENT_ID=fake OCLC_CLIENT_SECRET=fake OCLC_REQUEST_DELAY=0 \
+  OCLC_API_BASE=http://127.0.0.1:8097/worldcat OCLC_TOKEN_URL=http://127.0.0.1:8097/token \
+  php -S 127.0.0.1:8099 -t web                      # terminal 3: open http://127.0.0.1:8099
 ```
 
-The fake Alma serves the test records as MMS IDs `990000000000001`…`990000000000120`. For example, `990000000000005` has one automatic fix (an 041 indicator). Add `ALMA_PRODUCTION_USERS=$USER` to see the Production choice.
+The fake Alma tells the environments apart by key, as real Alma does (`fake-production` is Production), and keeps a separate copy of the data for each. It has the Bib Validator's test records (MMS IDs `990000000000001`…`990000000000120`; `990000000000005` has one automatic fix), four serials (`…201`–`…204`) for the spreadsheet tools, a holding with items and a portfolio on `…001`, authority `9810000000001`, set `9000001`, and an SRU catalog search. Sample spreadsheets are in `dev/samples/`. The fake WorldCat finds two records for any ISBN or ISSN, except ISBNs ending in 0. The docstrings at the top of both files list everything. Leave out `ALMA_PRODUCTION_USERS` to see what other staff see.
 
 **Against the real Alma Sandbox:** copy `.env.example` to `.env`, add `ALMA_SANDBOX_KEY`, and start PHP with only `ALMA_DEV_USER=$USER php -S 127.0.0.1:8099 -t web`.
 
@@ -59,18 +65,22 @@ The fake Alma serves the test records as MMS IDs `990000000000001`…`9900000000
 ## Adding a tool
 
 1. Write the logic in `alma_tools/tools/<slug>.py` as a `Tool` subclass (see `alma_tools/registry.py`, and `basic_connection.py` for the smallest example):
-   - `fields`: the form. The types are `text`, `mms_id`, `number`, `select`, `checkbox` and `file` (with `accept="xlsx"` or similar). The page and the terminal options are built from these. Don't add an `environment` field: set `uses_alma = True` and it's added for you.
-   - `run(ctx)`: do the work and return a `Result` (summary, sections, files in `ctx.output_file(...)`). Use `ctx.client()` for Alma, and `ctx.log()` for progress lines. Raise `ToolError("message")` for problems the person should see.
-   - **Tools that change Alma:** set `writes_to_alma = True`. `run` must only read and show the planned changes, then offer an action (`result.action("apply", ...)`, listed in `actions = ("apply",)`). The action method re-reads the record and refuses if it changed since the check (see `bib_validator/tool.py`), and records the write with `runs.audit(..., event="alma_write")`.
+   - `fields`: the form. The types are `text`, `mms_id`, `number`, `select`, `checkbox` and `file` (with `accept="xlsx"` or `"xlsx,csv"`). The page and the terminal options are built from these. Don't add an `environment` field: set `uses_alma = True` and it's added for you.
+   - `run(ctx)`: do the work and return a `Result` (summary, sections, files in `ctx.output_file(...)`). Use `ctx.client()` for Alma, `ctx.sru_url()` for the catalog search (`sru.search`), `ctx.oclc()` for WorldCat, and `ctx.log()` for progress lines. Raise `ToolError("message")` for problems the person should see.
+   - **Tools that change Alma:** set `writes_to_alma = True`. `run` must only read and show the planned changes, then offer an action (`result.action("apply", ...)`, listed in `actions = ("apply",)`; the method of the same name runs it). The action re-reads what it changes and refuses if it changed since the check (see `bib_validator/tool.py`), and records each write with `runs.audit(..., event="alma_write")`.
+   - **Changing bib records from a spreadsheet:** subclass `batch.BatchTool` instead. Give `columns` (`batch.Column`), `option_fields`, and `edit_row(ctx, book, row)`, which changes records in place through `book.record(mms_id)` (helpers in `marcedit.py`) and returns a note or raises `batch.Skip("why")`. Planning, the diff, the re-check, saving, auditing and the result spreadsheets are done for you. `ceased_title.py` is the smallest example.
+   - **Tools that use both environments:** set `requires_production = True` (hidden from, and refused for, anyone not in `ALMA_PRODUCTION_USERS`; no environment choice) and call `ctx.client("sandbox")` / `ctx.client("production")`. Each key is checked. See `copy_records.py`.
+   - **Tools that use WorldCat:** set `uses_oclc = True`; runs are refused with a clear message until OCLC is set up.
 2. Add it to `all_tools()` in `registry.py`.
-3. Add tests to `tests/` with Alma mocked (`responses`). `tests/test_tools.py` has examples.
-4. Describe it for staff in `docs/staff-guide.md`.
+3. Add tests to `tests/` with Alma mocked (`responses`). `tests/helpers.py` has shortcuts; `tests/test_batch_tools.py` has an in-memory fake Alma (`FakeAlma`) and `tests/test_copy_tools.py` one with two environments.
+4. Describe it for staff in `docs/staff-guide.md`, and add what it needs to `dev/fake_alma.py` so it can be tried locally.
 
 No PHP changes are needed.
 
 ## Conventions
 
-- Keep NLM's folders unchanged. Port the logic into `alma_tools/`, then fix it there.
+- Keep NLM's folders unchanged. Port the logic into `alma_tools/`, then fix it there. Each tool's module docstring names the NLM script it replaces and lists the differences.
+- NLM-only practice (995 stamps, 035 $9 NLM UIs, MEDLINE checks, local 9XX fields, NLM's OCLC field removals) is a checkbox labelled "(NLM practice)" or "NLM's ...", off by default, until a cataloger decides what applies here.
 - Never put a value from the browser into a path or a shell command. Run names are checked against `RUN_RE` / `RUN_NAME_RE`, and commands are passed to `proc_open` as arrays.
 - In MARC, 008 byte numbers start at 0, so 008/31 is `text[31]`. Some comments in the validator engine say "character 31" for `text[30]`.
 

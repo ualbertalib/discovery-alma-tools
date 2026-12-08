@@ -20,8 +20,9 @@ The pattern is copied from the team's `~/dev/Alma/csu-textbook-adoptions`. The P
 .venv/bin/python -m pytest -q tests                      # all tests (incl. 120 Bib Validator regression cases)
 .venv/bin/python -m pytest -q tests -k <name>            # one test
 .venv/bin/python -m alma_tools                           # list tools; `<tool> --help` to run one from the terminal
-.venv/bin/python dev/fake_alma.py                        # fake Alma API on :8098 for local testing
-ALMA_DEV_USER=$USER ALMA_RUNS_DIR=/tmp/alma-runs ALMA_SANDBOX_KEY=fake ALMA_API_BASE=http://127.0.0.1:8098/almaws/v1 php -S 127.0.0.1:8099 -t web
+.venv/bin/python dev/fake_alma.py                        # fake Alma on :8098 (both environments, SRU, sets...)
+.venv/bin/python dev/fake_oclc.py                        # fake WorldCat on :8097
+# then php -S with the env vars in docs/developer-guide.md ("Against a fake Alma and a fake WorldCat")
 for f in web/*.php; do php -l "$f"; done
 ```
 
@@ -32,6 +33,10 @@ Key points that span several files:
 - **Tools that write to Alma** set `writes_to_alma = True`. `run` only reads and shows the planned diff, then offers an action. The action re-fetches the record, refuses if it changed since the check, and logs an `alma_write` audit event.
 - **Key check:** `ctx.client()` (`registry.py`) refuses to hand out a client until Alma's `GET conf/general` reports an `environment_type` that matches the chosen environment (`keycheck.py`). Always get Alma clients through `ctx.client()`, never by building `AlmaClient` in a tool. A successful check is cached in `runs/key_check.json` for `ALMA_KEY_CHECK_HOURS` (default 24), keyed by a fingerprint of the key, so a changed key is re-checked at once. Keys therefore need Configuration read-only permission. `"sandbox"` is confirmed; `"production"` is assumed until a Production key is set up.
 - Only Python reads `.env`. PHP passes `ALMA_RUNS_DIR` to Python so the two always agree on where runs live.
+- **Spreadsheet edit tools** subclass `batch.BatchTool` (`edit_row` changes records in place via `book.record(mms_id)` and `marcedit.py`); `batch.py` does plan → apply, the changed-since-plan check, audit and result sheets. Shared serials edits are in `serials.py`.
+- **Cross-environment tools** (`copy_records.py`) set `requires_production = True` and use `ctx.client("sandbox")` / `ctx.client("production")`; each key is checked separately.
+- **SRU** (catalog search) address comes from the key check (`keycheck.sru_url`) unless `ALMA_SRU_URL_<ENV>` is set. UAL hasn't turned SRU on yet (HTTP 400 on 2026-12-08). **OCLC** tools (`oclc.py`, `uses_oclc = True`) need `OCLC_CLIENT_ID` / `OCLC_CLIENT_SECRET`; none exist yet.
+- **NLM-only practice** in ported tools (995 stamps, 035 $9, MEDLINE, 988, local 9XX, NLM's OCLC field removals) is an opt-in checkbox, off by default, pending a cataloger's review. Each tool module's docstring lists how it differs from NLM's script.
 
 ## NLM's original scripts
 

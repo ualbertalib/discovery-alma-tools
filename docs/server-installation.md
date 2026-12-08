@@ -68,6 +68,11 @@ ausearch -m avc -ts recent
 
 Every key needs the **Configuration – <environment> – Read-only** permission as well as Bibs. Alma Tools uses it to ask Alma which environment the key belongs to (`environment_type` in `GET /almaws/v1/conf/general`), and stops runs if it doesn't match. A successful check is reused for `ALMA_KEY_CHECK_HOURS` (default 24); changing a key in `.env` triggers a new check on the next run. From the shell: `sudo -u apache .venv/bin/python -m alma_tools check-keys`.
 
+Some tools need more than that (`.env.example` lists them): **Batch Alma Sets** needs Configuration read/write, and the tools that create or change records need Bibs read/write. The server also needs to reach:
+
+- **Alma's catalog search (SRU)** at `https://<your Alma>/view/sru/<institution code>`, for Unique Title Search and the OCLC tools' duplicate check. An Alma administrator has to turn it on (an SRU integration profile); until then those checks report that SRU isn't available.
+- **OCLC** (`oauth.oclc.org`, `metadata.api.oclc.org`) for the OCLC to Alma tools, with a WorldCat Metadata API key in `OCLC_CLIENT_ID` / `OCLC_CLIENT_SECRET`.
+
 ## Updating
 
 ```bash
