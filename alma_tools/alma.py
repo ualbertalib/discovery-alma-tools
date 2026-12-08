@@ -1,0 +1,105 @@
+"""A small client for the Alma REST API, shared by every tool.
+
+Retries network errors, rate limits (429) and server errors (5xx) with a growing
+wait, and turns Alma's error responses into AlmaError with Alma's own message.
+"""
+
+import re
+import time
+from xml.etree import ElementTree as ET
+
+import requests
+
+MMS_ID_RE = re.compile(r"^\d{6,25}$")
+RETRIES = 4
+
+
+class AlmaError(Exception):
+    """Alma refused or failed a request."""
+
+    def __init__(self, message: str, status: int | None = None, code: str = ""):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
+def check_mms_id(mms_id: str) -> str:
+    """Return the MMS ID without spaces, or raise ValueError if it isn't one (digits only)."""
+    mms_id = (mms_id or "").strip()
+    if not MMS_ID_RE.match(mms_id):
+        raise ValueError(f"'{mms_id}' is not an MMS ID (expected digits only, e.g. 991234567890123).")
+    return mms_id
+
+
+def error_from_response(resp: requests.Response) -> AlmaError:
+    """Build an AlmaError from an error response (Alma sends XML or JSON)."""
+    code, message = "", ""
+    try:
+        data = resp.json()
+        err = data["errorList"]["error"][0]
+        code, message = str(err.get("errorCode", "")), err.get("errorMessage", "")
+    except Exception:
+        try:
+            root = ET.fromstring(resp.content)
+            for el in root.iter():
+                tag = el.tag.split("}")[-1]
+                if tag == "errorCode" and not code:
+                    code = (el.text or "").strip()
+                elif tag == "errorMessage" and not message:
+                    message = (el.text or "").strip()
+        except ET.ParseError:
+            message = resp.text[:300]
+
+    if resp.status_code in (401, 403) or code == "UNAUTHORIZED":
+        hint = " Check that the API key is correct and has permission for this API (Bibs read or read/write)."
+    elif code in ("402203", "402204", "60123") or resp.status_code == 404:
+        hint = " The record may not exist in this environment."
+    else:
+        hint = ""
+    text = f"Alma returned HTTP {resp.status_code}" + (f" ({code})" if code else "") + \
+           (f": {message}" if message else "") + "." + hint
+    return AlmaError(text, resp.status_code, code)
+
+
+class AlmaClient:
+    """Talks to one Alma environment with one API key."""
+
+    def __init__(self, api_base: str, api_key: str, session: requests.Session | None = None,
+                 timeout: float = 60, sleep=time.sleep):
+        self.base = api_base.rstrip("/")
+        self.timeout = timeout
+        self.sleep = sleep
+        self.session = session or requests.Session()
+        self.session.headers.update({"Authorization": f"apikey {api_key}"})
+
+    def request(self, method: str, path: str, **kwargs) -> requests.Response:
+        url = f"{self.base}/{path.lstrip('/')}"
+        kwargs.setdefault("timeout", self.timeout)
+        for attempt in range(RETRIES):
+            try:
+                resp = self.session.request(method, url, **kwargs)
+            except requests.RequestException as e:
+                if attempt == RETRIES - 1:
+                    raise AlmaError(f"Could not reach Alma: {e}") from e
+                self.sleep(2 ** attempt)
+                continue
+            if (resp.status_code == 429 or resp.status_code >= 500) and attempt < RETRIES - 1:
+                self.sleep(2 ** attempt)
+                continue
+            if not resp.ok:
+                raise error_from_response(resp)
+            return resp
+        raise AssertionError("unreachable")
+
+    def get_bib(self, mms_id: str) -> str:
+        """The bib record as Alma's XML (<bib> with the MARC <record> inside)."""
+        mms_id = check_mms_id(mms_id)
+        resp = self.request("GET", f"bibs/{mms_id}", headers={"Accept": "application/xml"})
+        return resp.content.decode("utf-8")
+
+    def put_bib(self, mms_id: str, bib_xml: str) -> str:
+        """Replace the bib record. Returns the record as Alma saved it."""
+        mms_id = check_mms_id(mms_id)
+        resp = self.request("PUT", f"bibs/{mms_id}", data=bib_xml.encode("utf-8"),
+                            headers={"Accept": "application/xml", "Content-Type": "application/xml"})
+        return resp.content.decode("utf-8")

@@ -1,0 +1,194 @@
+"""The tool framework: how a tool describes its form, runs, and reports its result.
+
+A tool is a subclass of Tool listed in TOOLS (bottom of this file). From its
+`fields` the web pages build the form and the terminal command gets its options,
+so a new tool needs no PHP. See docs/developer-guide.md.
+"""
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .alma import AlmaClient, check_mms_id
+from .config import ENVIRONMENT_LABELS, ConfigError, Settings
+from .keycheck import KeyCheck, verified
+from .runs import Run
+
+
+class ToolError(Exception):
+    """A problem to report to the person (bad input, Alma said no...). Shown as the run's result."""
+
+
+# ---------------------------------------------------------------- form fields
+
+FIELD_TYPES = ("text", "mms_id", "number", "select", "checkbox", "file")
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    label: str
+    type: str = "text"
+    required: bool = True
+    default: str | float | bool = ""
+    help: str = ""
+    choices: tuple[tuple[str, str], ...] = ()      # (value, label) for "select"
+    accept: str = ""                                # file extension for "file", e.g. "xlsx"
+    minimum: float | None = None
+    maximum: float | None = None
+
+    def manifest(self) -> dict:
+        return {"name": self.name, "label": self.label, "type": self.type, "required": self.required,
+                "default": self.default, "help": self.help, "choices": [list(c) for c in self.choices],
+                "accept": self.accept, "min": self.minimum, "max": self.maximum}
+
+    def clean(self, raw):
+        """Check one submitted value and return it in its proper type. Raises ValueError with a message for the form."""
+        if self.type == "checkbox":
+            return str(raw).lower() in ("1", "true", "on", "yes")
+        text = "" if raw is None else str(raw).strip()
+        if text == "":
+            if self.required:
+                raise ValueError("This is required.")
+            return self.default
+        if self.type == "mms_id":
+            return check_mms_id(text)
+        if self.type == "number":
+            try:
+                value = float(text)
+            except ValueError:
+                raise ValueError("Enter a number.") from None
+            if self.minimum is not None and value < self.minimum:
+                raise ValueError(f"Must be at least {self.minimum:g}.")
+            if self.maximum is not None and value > self.maximum:
+                raise ValueError(f"Must be at most {self.maximum:g}.")
+            return value
+        if self.type == "select" and text not in {v for v, _ in self.choices}:
+            raise ValueError("Choose one of the options.")
+        if len(text) > 500:
+            raise ValueError("That is too long (500 characters at most).")
+        return text
+
+
+# ---------------------------------------------------------------- results
+
+
+@dataclass
+class Result:
+    """What a step reports. Saved as <step>.result.json and shown by run.php.
+
+    Section kinds: "pairs" (label/value rows), "list", "table" (columns + rows), "text" (preformatted).
+    Actions are buttons offered after the run, e.g. "Apply corrections"; each needs a confirmation.
+    """
+    ok: bool = True
+    summary: str = ""
+    sections: list[dict] = field(default_factory=list)
+    files: list[str] = field(default_factory=list)
+    actions: list[dict] = field(default_factory=list)
+
+    def pairs(self, title: str, pairs: list[tuple[str, str]]) -> "Result":
+        self.sections.append({"title": title, "kind": "pairs", "pairs": [[str(a), str(b)] for a, b in pairs]})
+        return self
+
+    def items(self, title: str, items: list[str], empty: str = "None") -> "Result":
+        self.sections.append({"title": title, "kind": "list", "items": [str(i) for i in items], "empty": empty})
+        return self
+
+    def table(self, title: str, columns: list[str], rows: list[list], note: str = "") -> "Result":
+        self.sections.append({"title": title, "kind": "table", "columns": columns,
+                              "rows": [[str(c) for c in r] for r in rows], "note": note})
+        return self
+
+    def text(self, title: str, text: str) -> "Result":
+        self.sections.append({"title": title, "kind": "text", "text": text})
+        return self
+
+    def action(self, name: str, label: str, confirm: str, danger: bool = True) -> "Result":
+        self.actions.append({"name": name, "label": label, "confirm": confirm, "danger": danger})
+        return self
+
+    def to_dict(self) -> dict:
+        return {"ok": self.ok, "summary": self.summary, "sections": self.sections,
+                "files": self.files, "actions": self.actions}
+
+
+# ---------------------------------------------------------------- running
+
+
+@dataclass
+class Context:
+    """What a tool gets when it runs."""
+    run: Run
+    settings: Settings
+    user: str
+    environment: str | None
+    params: dict
+    _client: AlmaClient | None = None
+    key_check: KeyCheck | None = None
+
+    def log(self, message: str = "") -> None:
+        print(message, flush=True)
+
+    def client(self) -> AlmaClient:
+        """The Alma client for the chosen environment, once Alma has confirmed that the key really
+        belongs to that environment (see keycheck.py; a recent check of the same key is reused).
+        Raises ConfigError, stopping the run, if it doesn't."""
+        if self._client is None:
+            client = AlmaClient(self.settings.api_base, self.settings.api_key(self.environment))
+            check = verified(self.settings, self.environment, client)
+            self.key_check = check
+            self.log(check.message + (" (from an earlier check)" if check.cached else ""))
+            if not check.ok:
+                raise ConfigError(check.message)
+            self._client = client
+        return self._client
+
+    @property
+    def environment_label(self) -> str:
+        return ENVIRONMENT_LABELS.get(self.environment or "", "")
+
+    def input_file(self, name: str) -> Path:
+        return self.run.inputs / self.run.info["files"][name]
+
+    def output_file(self, filename: str) -> Path:
+        return self.run.outputs / filename
+
+
+ENVIRONMENT_FIELD_NAME = "environment"
+
+
+class Tool:
+    slug = ""            # lowercase, used in URLs and run names
+    name = ""
+    category = ""        # menu heading
+    summary = ""         # one line for the menu
+    description = ""     # a paragraph above the form
+    fields: tuple[Field, ...] = ()
+    uses_alma = True     # adds the Sandbox/Production choice
+    writes_to_alma = False
+    actions: tuple[str, ...] = ()     # method names that can be offered as buttons after the run
+
+    def run(self, ctx: Context) -> Result:
+        raise NotImplementedError
+
+    def manifest(self, environments: list[str]) -> dict:
+        fields = [f.manifest() for f in self.fields]
+        if self.uses_alma:
+            fields.append(Field(ENVIRONMENT_FIELD_NAME, "Alma environment", "select", default="sandbox",
+                                choices=tuple((e, ENVIRONMENT_LABELS[e]) for e in environments),
+                                help="Sandbox is the default. Production is only offered to people "
+                                     "listed by the administrator.").manifest())
+        return {"slug": self.slug, "name": self.name, "category": self.category, "summary": self.summary,
+                "description": self.description, "writes_to_alma": self.writes_to_alma, "fields": fields}
+
+
+def all_tools() -> dict[str, Tool]:
+    # Imported here so that the tools can import this module.
+    from .tools.basic_connection import BasicConnection
+    from .tools.bib_validator.tool import BibValidator
+    from .tools.url_redirect import UrlRedirect
+    tools = [BasicConnection(), BibValidator(), UrlRedirect()]
+    return {t.slug: t for t in tools}
+
+
+CATEGORY_ORDER = ["Getting Started", "Validation", "Lookup", "Automation", "Sets", "Testing", "OCLC to Alma",
+                  "Serials"]
