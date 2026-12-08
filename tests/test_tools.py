@@ -1,0 +1,268 @@
+"""The CLI and the three tools, end to end, with Alma and the web mocked."""
+
+import json
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import openpyxl
+import pytest
+import requests
+import responses
+
+from alma_tools import marc
+from alma_tools.__main__ import EXIT_FAILED, EXIT_INPUT, EXIT_OK, main
+from alma_tools.config import load_settings
+from alma_tools.runs import open_run
+from alma_tools.tools import url_redirect as ur
+
+from helpers import BASE, FIXTURE, MMS, bib_for, mock_conf, new_run, run
+
+
+# ---------------------------------------------------------------- describe and form checks
+
+
+def test_describe_offers_production_only_to_listed_users(capsys):
+    main(["describe", "--user", "alice"])
+    assert json.loads(capsys.readouterr().out)["environments"] == ["sandbox"]
+    main(["describe", "--user", "produser"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["environments"] == ["sandbox", "production"]
+    env_field = [f for f in data["tools"][0]["fields"] if f["name"] == "environment"][0]
+    assert [c[0] for c in env_field["choices"]] == ["sandbox", "production"]
+
+
+def test_new_rejects_bad_input_and_production_for_others(capsys):
+    code = main(["new", "basic_connection", "--user", "alice", "--set", "mms_id=nope",
+                 "--set", "environment=production", "--set", "sneaky=1"])
+    assert code == EXIT_INPUT
+    errors = json.loads(capsys.readouterr().out)["errors"]
+    assert set(errors) == {"mms_id", "environment", "sneaky"}
+
+
+def test_production_checked_again_when_running(capsys, monkeypatch):
+    name = new_run(capsys, "basic_connection", "--user", "produser", "--set", f"mms_id={MMS}",
+                   "--set", "environment=production")
+    # Someone else (not on the production list) can't run it.
+    assert run(name, user="alice") == EXIT_INPUT
+    # Removed from the list after creating it: refused too.
+    monkeypatch.setenv("ALMA_PRODUCTION_USERS", "")
+    assert run(name, user="produser") == EXIT_INPUT
+
+
+def test_run_names_from_outside_are_checked(capsys):
+    assert main(["run", "../../etc", "--user", "alice"]) == EXIT_INPUT
+
+
+# ---------------------------------------------------------------- basic connection
+
+
+@responses.activate
+def test_basic_connection(capsys):
+    mock_conf()
+    responses.get(f"{BASE}/bibs/{MMS}", body=bib_for(FIXTURE.read_text(encoding="utf-8")))
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_OK
+    result = open_run(load_settings(), name).result()
+    assert result["ok"] and "Danviks Hospitals" in json.dumps(result, ensure_ascii=False)
+    assert run(name) == EXIT_INPUT          # a run folder runs once
+
+
+@responses.activate
+def test_basic_connection_reports_alma_errors(capsys):
+    mock_conf()
+    responses.get(f"{BASE}/bibs/{MMS}", status=401, body="no")
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_FAILED
+    assert "API key" in open_run(load_settings(), name).result()["summary"]
+
+
+# ---------------------------------------------------------------- bib validator
+
+
+@responses.activate
+def test_bib_validator_check_then_apply(capsys, tmp_path):
+    mock_conf()
+    bib = bib_for(FIXTURE.read_text(encoding="utf-8"))
+    responses.get(f"{BASE}/bibs/{MMS}", body=bib)
+    name = new_run(capsys, "bib_validator", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_OK
+    r = open_run(load_settings(), name).result()
+    assert [a["name"] for a in r["actions"]] == ["apply"]
+    change = next(s for s in r["sections"] if s["kind"] == "text")["text"]
+    assert "-041 0_ $a swe $h h value" in change and "+041 1_ $a swe $h h value" in change
+    assert not [c for c in responses.calls if c.request.method == "PUT"]     # nothing saved yet
+
+    assert run(name, user="bob", step="apply") == EXIT_INPUT                  # only the person who checked it
+
+    def saved(request):
+        body = request.body.decode("utf-8")
+        f041 = ET.fromstring(body).find("record/datafield[@tag='041']")
+        assert f041.get("ind1") == "1"
+        assert marc.MARC_NS not in body and " id=" not in body               # no namespace, no validator ids
+        return 200, {}, body
+    responses.add_callback(responses.PUT, f"{BASE}/bibs/{MMS}", callback=saved)
+    assert run(name, step="apply") == EXIT_OK
+    assert "Saved" in open_run(load_settings(), name).result("apply")["summary"]
+    assert run(name, step="apply") == EXIT_INPUT                              # only once
+
+    audit = [json.loads(line) for line in (tmp_path / "runs" / "audit.log").read_text().splitlines()]
+    writes = [a for a in audit if a.get("event") == "alma_write"]
+    assert len(writes) == 1 and writes[0]["user"] == "alice" and writes[0]["mms_id"] == MMS
+
+
+@responses.activate
+def test_bib_validator_apply_refuses_if_record_changed(capsys):
+    mock_conf()
+    record = FIXTURE.read_text(encoding="utf-8")
+    responses.get(f"{BASE}/bibs/{MMS}", body=bib_for(record))
+    name = new_run(capsys, "bib_validator", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_OK
+    responses.replace(responses.GET, f"{BASE}/bibs/{MMS}", body=bib_for(record.replace("swe", "eng")))
+    assert run(name, step="apply") == EXIT_FAILED
+    assert "changed in Alma" in open_run(load_settings(), name).result("apply")["summary"]
+    assert not [c for c in responses.calls if c.request.method == "PUT"]
+
+
+# ---------------------------------------------------------------- url redirect
+
+
+def test_convert_url_value():
+    assert ur.convert_url_value(None) == ur.MANUAL
+    assert ur.convert_url_value("https://v.example/launch.asp?id=1") == "https://v.example/watch=id=1"
+    assert ur.convert_url_value("https://v.example/watch=1") == "https://v.example/watch=1"
+    assert ur.convert_url_value("https://other.example/x") == ur.MANUAL
+
+
+def public(host):
+    return ["93.184.216.34"]
+
+
+@responses.activate
+def test_follow_redirects_blocks_private_hops():
+    responses.get("https://v.example/watch=1", status=302, headers={"Location": "http://internal.example/admin"})
+    resolver = lambda h: ["10.0.0.5"] if h == "internal.example" else ["93.184.216.34"]
+    result = ur.follow_redirects("https://v.example/watch=1", requests.Session(), resolver=resolver)
+    assert result == "no redirect (error: points to a private or local address)"
+    assert len(responses.calls) == 1        # the private address was never requested
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "169.254.169.254", "192.168.1.1", "::1"])
+def test_check_public_rejects_local_addresses(address):
+    with pytest.raises(ValueError):
+        ur.check_public("http://x.example/", resolver=lambda h: [address])
+
+
+@responses.activate
+def test_alma_key_is_sent_but_never_written():
+    url = f"{BASE}/bibs/1/watch=1"
+    responses.get(url, status=301, headers={"Location": f"{BASE}/bibs/2/watch=1?apikey=sandbox-key"})
+    responses.get(f"{BASE}/bibs/2/watch=1", status=200)
+    result = ur.follow_redirects(url, requests.Session(), api_key="sandbox-key", resolver=public)
+    assert "apikey=sandbox-key" in responses.calls[0].request.url
+    assert result == f"{BASE}/bibs/2/watch=1" and "sandbox-key" not in result
+
+
+@responses.activate
+def test_url_redirect_end_to_end(capsys, tmp_path, monkeypatch):
+    responses.get("https://v.example/watch=1", status=302, headers={"Location": "https://v.example/final/1"})
+    responses.get("https://v.example/final/1", status=200)
+    responses.get("https://v.example/watch=2", status=200)
+    monkeypatch.setattr(ur, "resolve", public)
+    monkeypatch.setattr(ur.time, "sleep", lambda s: None)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Title", "Uniform Resource Identifier"])
+    ws.append(["A", "https://v.example/launch.asp?1"])
+    ws.append(["B", "https://v.example/watch=2"])
+    ws.append(["C", "https://elsewhere.example/page"])
+    src = tmp_path / "upload.xlsx"
+    wb.save(src)
+
+    name = new_run(capsys, "url_redirect", "--user", "alice", "--file", f"spreadsheet={src}")
+    assert run(name) == EXIT_OK
+    out = open_run(load_settings(), name).outputs / ur.OUTPUT_NAME
+    rows = list(openpyxl.load_workbook(out).active.values)
+    assert rows[0][2:] == ("Converted URL", "Redirected URL")
+    assert rows[1][3] == "https://v.example/final/1"
+    assert rows[2][3] == "no redirect"
+    assert rows[3][2:] == ("manual cleanup", "no redirect")
+
+
+def test_url_redirect_rejects_non_xlsx(capsys, tmp_path):
+    bad = tmp_path / "data.xlsx"
+    bad.write_text("not a zip")
+    assert main(["new", "url_redirect", "--user", "alice", "--file", f"spreadsheet={bad}"]) == EXIT_INPUT
+    assert "spreadsheet" in json.loads(capsys.readouterr().out)["errors"]
+
+
+# ---------------------------------------------------------------- key check (sandbox vs production)
+
+
+@responses.activate
+def test_sandbox_run_stops_if_the_key_belongs_to_production(capsys):
+    mock_conf("production")
+    responses.get(f"{BASE}/bibs/{MMS}", body=bib_for(FIXTURE.read_text(encoding="utf-8")))
+    name = new_run(capsys, "bib_validator", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_FAILED
+    run_ = open_run(load_settings(), name)
+    assert run_.result()["summary"].startswith("STOPPED: the key set up as Sandbox belongs to Alma Production")
+    assert run_.status()["key_check"]["ok"] is False
+    assert [c.request.url for c in responses.calls] == [f"{BASE}/conf/general"]     # the record was never read
+
+
+@responses.activate
+def test_key_without_configuration_permission_stops(capsys):
+    mock_conf(status=400)
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_FAILED
+    assert "Configuration – Sandbox – Read-only" in open_run(load_settings(), name).result()["summary"]
+
+
+@responses.activate
+def test_key_check_is_reused_until_the_key_changes(capsys, monkeypatch):
+    record = FIXTURE.read_text(encoding="utf-8")
+    mock_conf()
+    responses.get(f"{BASE}/bibs/{MMS}", body=bib_for(record))
+    conf_calls = lambda: sum(1 for c in responses.calls if c.request.url.endswith("/conf/general"))
+
+    name = new_run(capsys, "bib_validator", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_OK and conf_calls() == 1
+    second = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(second) == EXIT_OK and conf_calls() == 1                       # reused, not asked again
+    assert open_run(load_settings(), second).status()["key_check"]["cached"] is True
+
+    # Someone puts a different key in .env before the save: it's checked again, and refused.
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "a-production-key")
+    responses.replace(responses.GET, f"{BASE}/conf/general", json={"environment_type": "production"})
+    assert run(name, step="apply") == EXIT_FAILED and conf_calls() == 2
+    assert not [c for c in responses.calls if c.request.method == "PUT"]
+
+
+@responses.activate
+def test_key_check_expires_and_failures_are_not_reused(capsys, monkeypatch):
+    mock_conf(status=400)
+    responses.get(f"{BASE}/bibs/{MMS}", body=bib_for(FIXTURE.read_text(encoding="utf-8")))
+    conf_calls = lambda: sum(1 for c in responses.calls if c.request.url.endswith("/conf/general"))
+    first = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(first) == EXIT_FAILED
+    responses.replace(responses.GET, f"{BASE}/conf/general", json={"environment_type": "sandbox"})
+    fixed = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(fixed) == EXIT_OK and conf_calls() == 2                        # the failure wasn't trusted
+    monkeypatch.setenv("ALMA_KEY_CHECK_HOURS", "0")
+    again = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(again) == EXIT_OK and conf_calls() == 3                        # 0 hours: check every run
+
+
+@responses.activate
+def test_check_keys_command_and_menu_cache(capsys):
+    mock_conf()
+    responses.get(f"{BASE}/conf/general", json={"environment_type": "sandbox"})     # production key: wrong
+    assert main(["check-keys", "--json"]) == EXIT_FAILED
+    results = {r["environment"]: r for r in json.loads(capsys.readouterr().out)}
+    assert results["sandbox"]["ok"] and not results["production"]["ok"]
+    main(["describe", "--user", "produser"])
+    checks = json.loads(capsys.readouterr().out)["key_checks"]
+    assert checks["sandbox"]["ok"] and not checks["production"]["ok"]
+    main(["describe", "--user", "alice"])
+    assert set(json.loads(capsys.readouterr().out)["key_checks"]) == {"sandbox"}   # others don't see Production

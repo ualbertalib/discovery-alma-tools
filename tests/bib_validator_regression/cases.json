@@ -1,0 +1,1646 @@
+{
+    "S0001_01.xml": {
+        "input": "S0001_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Subfield h should not exist in the 245 field."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "Subfield h should not exist in the 245 field."
+        ]
+    },
+    "S0002_01.xml": {
+        "input": "S0002_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "245 $n should come before $p."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "245 $n should come before $p."
+        ]
+    },
+    "S0003_01.xml": {
+        "input": "S0003_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "245 $n should end with a comma."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "245 $n should end with a comma."
+        ]
+    },
+    "S0004_01.xml": {
+        "input": "S0004_01.xml",
+        "errors_before_correction": [
+            "040 $a begins with DNLM, Cataloging Source (008/39) not 'blank'.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "040 $a begins with DNLM, Cataloging Source (008/39) not 'blank'."
+        ]
+    },
+    "S0005_01.xml": {
+        "input": "S0005_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "If subfield h is present in the 041 field, the first indicator should be 1."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "If subfield h is present in the 041 field, the first indicator should be 1."
+        ]
+    },
+    "S0006_01.xml": {
+        "input": "S0006_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Abstracts found, but 'a' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Abstracts found, but 'a' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0007_01.xml": {
+        "input": "S0007_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Bibliography found, but 'b' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Bibliography found, but 'b' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0008_01.xml": {
+        "input": "S0008_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Encyclopedia found, but 'e' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Encyclopedia found, but 'e' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0009_01.xml": {
+        "input": "S0009_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0010_01.xml": {
+        "input": "S0010_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0011_01.xml": {
+        "input": "S0011_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Patent found, but 'j' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Patent found, but 'j' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0012_01.xml": {
+        "input": "S0012_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Programmed Instruction found, but 'p' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Programmed Instruction found, but 'p' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0013_01.xml": {
+        "input": "S0013_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Directory found, but 'r' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Directory found, but 'r' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0014_01.xml": {
+        "input": "S0014_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Legal Case, but 'v' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Legal Case, but 'v' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0015_01.xml": {
+        "input": "S0015_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Legislation, but 'l' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Legislation, but 'l' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0016_01.xml": {
+        "input": "S0016_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Statistics, but 's' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Statistics, but 's' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0017_01.xml": {
+        "input": "S0017_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Technical Report, but 't' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Technical Report, but 't' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0018_01.xml": {
+        "input": "S0018_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Graphic Novel exists and 336 $a still image not present.",
+            "CATALOGER: 655 $a Graphic Novel, but '6' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Graphic Novel exists and 336 $a still image not present.",
+            "CATALOGER: 655 $a Graphic Novel, but '6' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0019_01.xml": {
+        "input": "S0019_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Catalog (or specific Catalog PT) found, but 'c' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Catalog (or specific Catalog PT) found, but 'c' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0020_01.xml": {
+        "input": "S0020_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Dictionary (or specific Dictionary PT) found, but 'd' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Dictionary (or specific Dictionary PT) found, but 'd' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0021_01.xml": {
+        "input": "S0021_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Festschrift found, but '1' is missing in 008 byte 30.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Festschrift found, but '1' is missing in 008 byte 30."
+        ]
+    },
+    "S0022_01.xml": {
+        "input": "S0022_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a 'Congress' or 'Conference Proceedings' is present, but 008/29 is not '1'.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a 'Congress' or 'Conference Proceedings' is present, but 008/29 is not '1'."
+        ]
+    },
+    "S0023_01.xml": {
+        "input": "S0023_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a 'Autobiography' is present, but 008/34 is not 'a'.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a 'Autobiography' is present, but 008/34 is not 'a'."
+        ]
+    },
+    "S0024_01.xml": {
+        "input": "S0024_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'."
+        ]
+    },
+    "S0025_01.xml": {
+        "input": "S0025_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "500 or 504 includes note about index and 008/31 is not ‘1’."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "500 or 504 includes note about index and 008/31 is not ‘1’."
+        ]
+    },
+    "S0026_01.xml": {
+        "input": "S0026_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "502 exists and bytes 24-27 does not contain ‘m’."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "502 exists and bytes 24-27 does not contain ‘m’."
+        ]
+    },
+    "S0027_01.xml": {
+        "input": "S0027_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "500 or 504 includes note about index and 008/31 is not ‘1’."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "500 or 504 includes note about index and 008/31 is not ‘1’."
+        ]
+    },
+    "S0028_01.xml": {
+        "input": "S0028_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "245 first indicator should be '1' when fields 100, 110, 111, or 130 are present."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "245 first indicator should be '1' when fields 100, 110, 111, or 130 are present."
+        ]
+    },
+    "S0029_01.xml": {
+        "input": "S0029_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "245 first indicator should be '0' when fields 100, 110, 111, or 130 are not present."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "245 first indicator should be '0' when fields 100, 110, 111, or 130 are not present."
+        ]
+    },
+    "S0030_01.xml": {
+        "input": "S0030_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ]
+    },
+    "S0031_01.xml": {
+        "input": "S0031_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "The 856 field should not have a second indicator of 1."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "The 856 field should not have a second indicator of 1."
+        ]
+    },
+    "S0031_02.xml": {
+        "input": "S0031_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "The 856 field should not have a second indicator of 1."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "The 856 field should not have a second indicator of 1."
+        ]
+    },
+    "S0032_01.xml": {
+        "input": "S0032_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Error: 264 field with ind2='4' is missing subfield c."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "Error: 264 field with ind2='4' is missing subfield c."
+        ]
+    },
+    "S0032_02.xml": {
+        "input": "S0032_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Error: 264 field with ind2='4' is missing subfield c."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "Error: 264 field with ind2='4' is missing subfield c."
+        ]
+    },
+    "S0032_03.xml": {
+        "input": "S0032_03.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Error: 264 field with ind2='4' is missing subfield c."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "Error: 264 field with ind2='4' is missing subfield c."
+        ]
+    },
+    "S0033_01.xml": {
+        "input": "S0033_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Leader byte 18 is 'i', but 040 $e is not 'rda'. Should the record be coded as RDA?"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "Leader byte 18 is 'i', but 040 $e is not 'rda'. Should the record be coded as RDA?"
+        ],
+        "errors_solved": []
+    },
+    "S0034_01.xml": {
+        "input": "S0034_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "264 has a 2nd indicator of '0', Leader character 7 is 'a'"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "264 has a 2nd indicator of '0', Leader character 7 is 'a'"
+        ]
+    },
+    "S0035_01.xml": {
+        "input": "S0035_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "More than one 362 field with first indicator of 1."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "More than one 362 field with first indicator of 1."
+        ]
+    },
+    "S0036_01.xml": {
+        "input": "S0036_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "More than one 362 field with first indicator of 0."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "More than one 362 field with first indicator of 0."
+        ]
+    },
+    "S0037_01.xml": {
+        "input": "S0037_01.xml",
+        "errors_before_correction": [
+            "008/24-27 contains ‘n’ and ‘b’.",
+            "040 missing subfield(s): $b.",
+            "‘n’ is present in 008/24-27 and ‘b’ is also present"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008/24-27 contains ‘n’ and ‘b’.",
+            "‘n’ is present in 008/24-27 and ‘b’ is also present"
+        ]
+    },
+    "S0037_02.xml": {
+        "input": "S0037_02.xml",
+        "errors_before_correction": [
+            "008/24-27 contains ‘n’ and ‘b’.",
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2.",
+            "‘n’ is present in 008/24-27 and ‘b’ is also present"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "008/24-27 contains ‘n’ and ‘b’.",
+            "‘n’ is present in 008/24-27 and ‘b’ is also present"
+        ]
+    },
+    "S0038_01.xml": {
+        "input": "S0038_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "300$b exists and 008/18-21 are all ‘blank’."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "300$b exists and 008/18-21 are all ‘blank’."
+        ]
+    },
+    "S0039_01.xml": {
+        "input": "S0039_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "504$a contains ‘Includes’ and ‘bibliograh*’, 008/24-27 does not contain ‘b’ or ‘n’."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "504$a contains ‘Includes’ and ‘bibliograh*’, 008/24-27 does not contain ‘b’ or ‘n’."
+        ]
+    },
+    "S0039_02.xml": {
+        "input": "S0039_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "504$a contains ‘Includes’ and ‘bibliograh*’, 008/24-27 does not contain ‘b’ or ‘n’.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "504$a contains ‘Includes’ and ‘bibliograh*’, 008/24-27 does not contain ‘b’ or ‘n’."
+        ]
+    },
+    "S0040_01.xml": {
+        "input": "S0040_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 999 is AUTH but 950's exist"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: 999 is AUTH but 950's exist"
+        ]
+    },
+    "S0041_01.xml": {
+        "input": "S0041_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "041 1st indicator should be 0 or 1"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "041 1st indicator should be 0 or 1"
+        ]
+    },
+    "S0041_02.xml": {
+        "input": "S0041_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "041 1st indicator should be 0 or 1",
+            "If subfield h is present in the 041 field, the first indicator should be 1."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "041 1st indicator should be 0 or 1",
+            "If subfield h is present in the 041 field, the first indicator should be 1."
+        ]
+    },
+    "S0042_01.xml": {
+        "input": "S0042_01.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0042_02.xml": {
+        "input": "S0042_02.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0042_03.xml": {
+        "input": "S0042_03.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0042_04.xml": {
+        "input": "S0042_04.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0043_01.xml": {
+        "input": "S0043_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 830 $a contains unbalanced parentheses."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: 830 $a contains unbalanced parentheses."
+        ]
+    },
+    "S0043_02.xml": {
+        "input": "S0043_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 830 $a contains unbalanced parentheses."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 830 $a contains unbalanced parentheses."
+        ],
+        "errors_solved": []
+    },
+    "S0044_01.xml": {
+        "input": "S0044_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "510 has PMC but is missing PMC URL"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "510 has PMC but is missing PMC URL"
+        ]
+    },
+    "S0045_01.xml": {
+        "input": "S0045_01.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0045_02.xml": {
+        "input": "S0045_02.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0045_03.xml": {
+        "input": "S0045_03.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0045_04.xml": {
+        "input": "S0045_04.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0046_01.xml": {
+        "input": "S0046_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "The first 264 field does not have ind1=' ' and ind2='1', and there is no 260 field present."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "The first 264 field does not have ind1=' ' and ind2='1', and there is no 260 field present."
+        ]
+    },
+    "S0047_01.xml": {
+        "input": "S0047_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level"
+        ]
+    },
+    "S0047_02.xml": {
+        "input": "S0047_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level"
+        ],
+        "errors_solved": []
+    },
+    "S0048_01.xml": {
+        "input": "S0048_01.xml",
+        "errors_before_correction": [
+            "008 language and 041 $a do not match.",
+            "040 missing subfield(s): $b.",
+            "041 $a is 'und'."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 language and 041 $a do not match.",
+            "041 $a is 'und'."
+        ]
+    },
+    "S0049_01.xml": {
+        "input": "S0049_01.xml",
+        "errors_before_correction": [
+            "040 $e is rda but record has 260 field instead of 264.",
+            "040 missing subfield(s): $b.",
+            "040$e = rda and 264 2nd indicator '1' not present."
+        ],
+        "errors_not_solved": [
+            "040 $e is rda but record has 260 field instead of 264.",
+            "040 missing subfield(s): $b.",
+            "040$e = rda and 264 2nd indicator '1' not present."
+        ],
+        "errors_solved": []
+    },
+    "S0050_01.xml": {
+        "input": "S0050_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level",
+            "CATALOGER: encoding level is 7. Monographs should be full level."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level",
+            "CATALOGER: encoding level is 7. Monographs should be full level."
+        ]
+    },
+    "S0050_02.xml": {
+        "input": "S0050_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level",
+            "CATALOGER: encoding level is 7. Monographs should be full level."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Encoding level is not full. Newly cataloged monographs should have a full encoding level",
+            "CATALOGER: encoding level is 7. Monographs should be full level."
+        ],
+        "errors_solved": []
+    },
+    "S0051_01.xml": {
+        "input": "S0051_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "337 subfield a is 'computer' but 006 field is missing."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "337 subfield a is 'computer' but 006 field is missing."
+        ]
+    },
+    "S0052_01.xml": {
+        "input": "S0052_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "337 subfield a is 'computer' but 007 field is missing."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "337 subfield a is 'computer' but 007 field is missing."
+        ]
+    },
+    "S0053_01.xml": {
+        "input": "S0053_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Record has 042 pcc but 992 $e is EL. Should it be EF?"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Record has 042 pcc but 992 $e is EL. Should it be EF?"
+        ]
+    },
+    "S0053_02.xml": {
+        "input": "S0053_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Record has 042 pcc but 992 $e is EL. Should it be EF?"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Record has 042 pcc but 992 $e is EL. Should it be EF?"
+        ],
+        "errors_solved": []
+    },
+    "S0054_01.xml": {
+        "input": "S0054_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Portrait exists and 336 $a still image not present.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Portrait exists and 336 $a still image not present."
+        ]
+    },
+    "S0042_05.xml": {
+        "input": "S0042_05.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0042_06.xml": {
+        "input": "S0042_06.xml",
+        "errors_before_correction": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’.",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "008 Date 1 is empty.",
+            "008/7-14 are all ‘blank’."
+        ]
+    },
+    "S0006_02.xml": {
+        "input": "S0006_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": []
+    },
+    "S0006_03.xml": {
+        "input": "S0006_03.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27."
+        ]
+    },
+    "S0024_02.xml": {
+        "input": "S0024_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'."
+        ]
+    },
+    "S0024_03.xml": {
+        "input": "S0024_03.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": []
+    },
+    "S0030_02.xml": {
+        "input": "S0030_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 044 field is missing."
+        ],
+        "errors_solved": [
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ]
+    },
+    "S0030_04.xml": {
+        "input": "S0030_04.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ],
+        "errors_solved": []
+    },
+    "S0030_03.xml": {
+        "input": "S0030_03.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: 041 field is missing."
+        ],
+        "errors_solved": [
+            "CATALOGER: Both 041 and 044 fields are missing."
+        ]
+    },
+    "S0031_03..xml": {
+        "input": "S0031_03..xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "The 856 field should not have a second indicator of 1."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "The 856 field should not have a second indicator of 1."
+        ]
+    },
+    "S0031_04.xml": {
+        "input": "S0031_04.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "The 856 field should not have a second indicator of 1."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "The 856 field should not have a second indicator of 1."
+        ]
+    },
+    "S0044_02.xml": {
+        "input": "S0044_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "510 has PMC but is missing PMC URL"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "510 has PMC but is missing PMC URL"
+        ]
+    },
+    "S0065_01.xml": {
+        "input": "S0065_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "995 $b should contain 8 characters"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "995 $b should contain 8 characters"
+        ],
+        "errors_solved": []
+    },
+    "S0055_01.xml": {
+        "input": "S0055_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Invalid character in 001 field"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "Invalid character in 001 field"
+        ],
+        "errors_solved": []
+    },
+    "S0056_01.xml": {
+        "input": "S0056_01.xml",
+        "errors_before_correction": [
+            "001 field length is invalid",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "001 field length is invalid",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": []
+    },
+    "S0056_02.xml": {
+        "input": "S0056_02.xml",
+        "errors_before_correction": [
+            "001 field length is invalid",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "001 field length is invalid",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": []
+    },
+    "S0057_01.xml": {
+        "input": "S0057_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Invalid character in 035 $9 field"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "Invalid character in 035 $9 field"
+        ],
+        "errors_solved": []
+    },
+    "S0058_01.xml": {
+        "input": "S0058_01.xml",
+        "errors_before_correction": [
+            "001 is missing",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "001 is missing",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": []
+    },
+    "S0059_01.xml": {
+        "input": "S0059_01.xml",
+        "errors_before_correction": [
+            "008 is missing",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "008 is missing",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": []
+    },
+    "S0060_01.xml": {
+        "input": "S0060_01.xml",
+        "errors_before_correction": [
+            "035 $9 field is missing",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_not_solved": [
+            "035 $9 field is missing",
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": []
+    },
+    "S0061_01.xml": {
+        "input": "S0061_01.xml",
+        "errors_before_correction": [
+            "Subfield b in field 040 should be 'eng'."
+        ],
+        "errors_not_solved": [],
+        "errors_solved": [
+            "Subfield b in field 040 should be 'eng'."
+        ]
+    },
+    "S0062_01.xml": {
+        "input": "S0062_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CITVIDEO is missing 035 $a beginning with (DNLM)CIT"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CITVIDEO is missing 035 $a beginning with (DNLM)CIT"
+        ],
+        "errors_solved": []
+    },
+    "S0063_01.xml": {
+        "input": "S0063_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Subfield a in field 651 should not end with a period."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Subfield a in field 651 should not end with a period."
+        ]
+    },
+    "S0063_02.xml": {
+        "input": "S0063_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Subfield a in field 651 should not end with a period."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Subfield a in field 651 should not end with a period."
+        ]
+    },
+    "S0064_01.xml": {
+        "input": "S0064_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Subfield a in field 655 should not end with a period."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Subfield a in field 655 should not end with a period."
+        ]
+    },
+    "S0064_02.xml": {
+        "input": "S0064_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Subfield a in field 655 should not end with a period."
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "CATALOGER: Subfield a in field 655 should not end with a period."
+        ]
+    },
+    "S0065_02.xml": {
+        "input": "S0065_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "995 $d should contain 8 characters"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "995 $d should contain 8 characters"
+        ],
+        "errors_solved": []
+    },
+    "I0001_01.xml": {
+        "input": "I0001_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 245 $a should end with ' :' when followed by $b"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 245 $a should end with ' :' when followed by $b"
+        ]
+    },
+    "I0002_01.xml": {
+        "input": "I0002_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 245 $b should end with ' /' when followed by $c"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 245 $b should end with ' /' when followed by $c"
+        ]
+    },
+    "I0003_01.xml": {
+        "input": "I0003_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 245 $a should end with ' /' when directly followed by $c (without $b)"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 245 $a should end with ' /' when directly followed by $c (without $b)"
+        ]
+    },
+    "I0004_01.xml": {
+        "input": "I0004_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 264 $a should end with ' :' when followed by $b"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 264 $a should end with ' :' when followed by $b"
+        ]
+    },
+    "I0005_01.xml": {
+        "input": "I0005_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 264 $b should end with ',' when followed by $c"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 264 $b should end with ',' when followed by $c"
+        ]
+    },
+    "I0006_01.xml": {
+        "input": "I0006_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 264 $c should end with a period or other punctuation"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 264 $c should end with a period or other punctuation"
+        ]
+    },
+    "I0007_01.xml": {
+        "input": "I0007_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 264 $a should end with ',' when directly followed by $c (without $b)"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 264 $a should end with ',' when directly followed by $c (without $b)"
+        ]
+    },
+    "I0008_01.xml": {
+        "input": "I0008_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 300 $a should end with ' :' when followed by $b"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 300 $a should end with ' :' when followed by $b"
+        ]
+    },
+    "I0009_01.xml": {
+        "input": "I0009_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 300 $b should end with ' ;' when followed by $c"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 300 $b should end with ' ;' when followed by $c"
+        ]
+    },
+    "I0010_01.xml": {
+        "input": "I0010_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 300 $a should end with ' ;' when directly followed by $c (without $b)"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 300 $a should end with ' ;' when directly followed by $c (without $b)"
+        ]
+    },
+    "I0011_01.xml": {
+        "input": "I0011_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2.",
+            "INDEXCAT: 655 'Academic Dissertation' present but 008/24 is not 'm'"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "CATALOGER: Field 655 indicators should be blank and 2."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 655 'Academic Dissertation' present but 008/24 is not 'm'"
+        ]
+    },
+    "I0012_01.xml": {
+        "input": "I0012_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 590 $a contains bracketed content which should be removed"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 590 $a contains bracketed content which should be removed"
+        ]
+    },
+    "I0013_01.xml": {
+        "input": "I0013_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 650 field should not exist in IndexCat records"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 650 field should not exist in IndexCat records"
+        ]
+    },
+    "I0014_01.xml": {
+        "input": "I0014_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 300 field contains 'cm.' which should be 'cm'"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 300 field contains 'cm.' which should be 'cm'"
+        ]
+    },
+    "I0015_01.xml": {
+        "input": "I0015_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: 500 field contains brackets which should be removed"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: 500 field contains brackets which should be removed"
+        ]
+    },
+    "I0017_01.xml": {
+        "input": "I0017_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'a   ' based on 300 field content, but found '    '"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'a   ' based on 300 field content, but found '    '"
+        ]
+    },
+    "I0017_03.xml": {
+        "input": "I0017_03.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'c   ' based on 300 field content, but found '    '"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'c   ' based on 300 field content, but found '    '"
+        ]
+    },
+    "I0017_04.xml": {
+        "input": "I0017_04.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'af  ' based on 300 field content, but found '    '"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'af  ' based on 300 field content, but found '    '"
+        ]
+    },
+    "I0017_05.xml": {
+        "input": "I0017_05.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "300$b exists and 008/18-21 are all ‘blank’.",
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'abc ' based on 300 field content, but found '    '"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "300$b exists and 008/18-21 are all ‘blank’.",
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'abc ' based on 300 field content, but found '    '"
+        ]
+    },
+    "S0066_01.xml": {
+        "input": "S0066_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Warning: record has $ sign in field 100, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 245, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 338, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 610, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 650, is it being used as MARC coding?"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "Warning: record has $ sign in field 100, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 245, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 338, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 610, is it being used as MARC coding?",
+            "Warning: record has $ sign in field 650, is it being used as MARC coding?"
+        ],
+        "errors_solved": []
+    },
+    "S0067_01.xml": {
+        "input": "S0067_01.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "Warning: record has | sign in field 100, is it being used as MARC coding?",
+            "Warning: record has | sign in field 245, is it being used as MARC coding?",
+            "Warning: record has | sign in field 300, is it being used as MARC coding?"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b.",
+            "Warning: record has | sign in field 100, is it being used as MARC coding?",
+            "Warning: record has | sign in field 245, is it being used as MARC coding?",
+            "Warning: record has | sign in field 300, is it being used as MARC coding?"
+        ],
+        "errors_solved": []
+    },
+    "S0068_01.xml": {
+        "input": "S0068_01.xml",
+        "errors_before_correction": [
+            "035 $9 has LTR character at the end.",
+            "040 missing subfield(s): $b.",
+            "Invalid character in 035 $9 field"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "035 $9 has LTR character at the end.",
+            "Invalid character in 035 $9 field"
+        ]
+    },
+    "I0017_02.xml": {
+        "input": "I0017_02.xml",
+        "errors_before_correction": [
+            "040 missing subfield(s): $b.",
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'b   ' based on 300 field content, but found '    '"
+        ],
+        "errors_not_solved": [
+            "040 missing subfield(s): $b."
+        ],
+        "errors_solved": [
+            "INDEXCAT: Illustration codes in 008/18-21 should be 'b   ' based on 300 field content, but found '    '"
+        ]
+    }
+}

@@ -3133,7 +3133,7 @@ def validate_marcxml_record(marcxml_data, record_type):
     # 008/31 = ‘1’, but the 500 or 504 field does not contain index*
     for controlfield in root.findall('.//{http://www.loc.gov/MARC21/slim}controlfield'):
         if controlfield.attrib['tag'] == '008':
-            if controlfield.text[30] == '1':
+            if len(controlfield.text) > 31 and controlfield.text[31] == '1':
                 has_index = False
                 for datafield in root.findall('.//{http://www.loc.gov/MARC21/slim}datafield'):
                     if datafield.attrib['tag'] in ['500', '504']:

@@ -1,0 +1,46 @@
+<?php
+/**
+ * Settings for the web pages.
+ *
+ * The Alma settings and API keys are in the project's .env file, which only the
+ * Python package reads; these pages never see the keys. Who may choose Production
+ * is also set there (ALMA_PRODUCTION_USERS), so Python can check it itself.
+ * Read a setting with cfg('name') (lib.php). See docs/server-installation.md.
+ *
+ * @package AlmaTools
+ * @return array<string, mixed>
+ */
+
+return [
+    // The project folder (the one with alma_tools/ and .env). Python runs from here.
+    'project_dir' => dirname(__DIR__),
+
+    // Python inside the project's virtual environment.
+    'python' => dirname(__DIR__) . '/.venv/bin/python',
+
+    // Run folders: must be writable by the web server user and NOT inside the web folder.
+    // The pages pass this to Python, so it wins over ALMA_RUNS_DIR in .env. The environment
+    // variable ALMA_RUNS_DIR overrides it here, for testing on your own computer.
+    'runs_dir' => getenv('ALMA_RUNS_DIR') ?: dirname(__DIR__) . '/runs',
+
+    // The server variable that holds the signed-in user (set by the web server's SSO).
+    'user_var' => 'REMOTE_USER',
+
+    // Only for testing on your own computer with `php -S` (no SSO there). Never set ALMA_DEV_USER on the server.
+    'dev_user' => getenv('ALMA_DEV_USER') ?: '',
+
+    // Usernames allowed to use the tools, e.g. ['jsmith', 'adoe']. Empty = everyone the SSO lets through.
+    'allowed_users' => [],
+
+    // Largest file accepted for uploads. PHP's upload_max_filesize and post_max_size must be at least this.
+    'max_upload_mb' => 10,
+
+    // Time zone for the dates shown on the pages.
+    'timezone' => 'America/Edmonton',
+
+    // A run that hasn't finished after this many seconds is shown as failed (e.g. the server restarted).
+    'background_timeout_s' => 7200,
+
+    // Used to start runs in the background (util-linux 2.31 or newer, for the -f option).
+    'setsid' => '/usr/bin/setsid',
+];

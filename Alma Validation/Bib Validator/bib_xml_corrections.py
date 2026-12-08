@@ -467,7 +467,7 @@ def correct_marc_error(error_message: str, xml_string: str) -> str:
         if "CATALOGER: 655 $a Festschrift found, but '1' is missing in 008 byte 30." in error_message:
             return set_controlfield_chars(xml_string, "008", 30, "1")
         
-        if "CATALOGER: 655 $a 'Congress' is present, but 008/29 is not '1'." in error_message:
+        if "CATALOGER: 655 $a 'Congress' or 'Conference Proceedings' is present, but 008/29 is not '1'." in error_message:
             return set_controlfield_chars(xml_string, "008", 29, "1")
         
         if "CATALOGER: 655 $a 'Autobiography' is present, but 008/34 is not 'a'." in error_message:
