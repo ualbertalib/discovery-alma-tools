@@ -45,9 +45,9 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
                 continue
             if not path.is_file():
                 errors[f.name] = "The file wasn't received."
-            elif f.accept and path.suffix.lower() != "." + f.accept:
-                errors[f.name] = f"Expected a .{f.accept} file."
-            elif f.accept == "xlsx" and path.read_bytes()[:2] != b"PK":
+            elif f.accept and path.suffix.lower().lstrip(".") not in f.accept.split(","):
+                errors[f.name] = "Expected a " + " or ".join(f".{a}" for a in f.accept.split(",")) + " file."
+            elif path.suffix.lower() == ".xlsx" and path.read_bytes()[:2] != b"PK":
                 errors[f.name] = "That is not a valid Excel (.xlsx) file."
             else:
                 clean_files[f.name] = path
@@ -58,12 +58,17 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
             errors[f.name] = str(e)
 
     environment = None
-    if tool.uses_alma:
+    if tool.requires_production and "production" not in settings.environments_for(user):
+        errors["_"] = "This tool works with Alma Production, so it's only for people the administrator has listed."
+    elif tool.requires_production:
+        environment = "production"
+    elif tool.uses_alma:
         environment = (values.get(ENVIRONMENT_FIELD_NAME) or "sandbox").strip()
         if environment not in settings.environments_for(user):
             errors[ENVIRONMENT_FIELD_NAME] = (f"You can't use {ENVIRONMENT_LABELS.get(environment, environment)}. "
                                               "Ask the administrator if you need Production.")
-    unknown = set(values) - {f.name for f in tool.fields} - {ENVIRONMENT_FIELD_NAME}
+    allowed = {f.name for f in tool.fields} | ({ENVIRONMENT_FIELD_NAME} if not tool.requires_production else set())
+    unknown = set(values) - allowed
     for name in unknown:
         errors[name] = "Unknown field."
     return params, environment, clean_files, errors
@@ -80,6 +85,8 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
     problem = None
     if not STEP_RE.match(step):
         problem = f"'{step}' is not a step name."
+    elif tool.requires_production and "production" not in settings.environments_for(user):
+        problem = "This tool is only for people allowed to use Alma Production."
     elif tool.uses_alma and info.get("environment") not in settings.environments_for(user):
         problem = f"You can't use {ENVIRONMENT_LABELS.get(info.get('environment'), '?')}."
     elif run.status(step):
@@ -113,8 +120,9 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
                                           "please send them to the administrator.")
         code = EXIT_ERROR
     run.save_result(step, result.to_dict())
-    verified = vars(ctx.key_check) if ctx.key_check else None
-    run.set_status(step, "done" if result.ok else "failed", user, key_check=verified)
+    checks = [vars(c) for c in ctx.key_checks.values()]
+    run.set_status(step, "done" if result.ok else "failed", user,
+                   key_check=vars(ctx.key_check) if ctx.key_check else None, key_checks=checks)
     audit(settings, user=user, tool=tool.slug, run=run.name, step=step, environment=ctx.environment,
           event="finished", ok=result.ok, summary=result.summary[:300])
     return code
@@ -122,7 +130,8 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
 
 def describe(settings: Settings, user: str) -> dict:
     environments = settings.environments_for(user)
-    tools = sorted(all_tools().values(), key=lambda t: (
+    visible = [t for t in all_tools().values() if not t.requires_production or "production" in environments]
+    tools = sorted(visible, key=lambda t: (
         CATEGORY_ORDER.index(t.category) if t.category in CATEGORY_ORDER else 99, t.name))
     return {
         "environments": environments,
@@ -182,7 +191,7 @@ def tool_parser(sub, tool: Tool) -> None:
             p.add_argument(opt, dest=f.name, required=f.required and f.default in ("", None),
                            help=(f.help or f.label) + (f" (default: {f.default})" if f.default not in ("", None) else ""),
                            **extra)
-    if tool.uses_alma:
+    if tool.uses_alma and not tool.requires_production:
         p.add_argument("--environment", default="sandbox", choices=["sandbox", "production"])
     p.add_argument("--user", default=None, help="Your username, for the audit log (default: your login name).")
 
@@ -279,7 +288,7 @@ def main(argv=None) -> int:
             values[f.name] = "1" if v else ""
         elif v is not None:
             values[f.name] = v
-    if tool.uses_alma:
+    if tool.uses_alma and not tool.requires_production:
         values[ENVIRONMENT_FIELD_NAME] = args.environment
     params, env, files, errors = check_form(tool, settings, user, values, files)
     if errors:

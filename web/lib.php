@@ -491,7 +491,8 @@ function render_field(array $f, $value, string $error): void
                 echo '</select>';
                 break;
             case 'file':
-                echo '<input id="' . h($id) . '" type="file" name="' . $name . '"' . ($f['accept'] ? ' accept=".' . h($f['accept']) . '"' : '') . $req . '>';
+                $accept = $f['accept'] ? implode(',', array_map(fn($a) => '.' . trim($a), explode(',', $f['accept']))) : '';
+                echo '<input id="' . h($id) . '" type="file" name="' . $name . '"' . ($accept ? ' accept="' . h($accept) . '"' : '') . $req . '>';
                 break;
             case 'number':
                 echo '<input id="' . h($id) . '" type="number" step="any" name="' . $name . '" value="' . h($value) . '"'

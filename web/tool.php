@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 continue;
             }
             if (!preg_match('/^[a-z0-9]{1,8}$/', $ext)) {
-                $errors[$n] = 'The file needs an extension such as .' . ($f['accept'] ?: 'xlsx') . '.';
+                $errors[$n] = 'The file needs an extension such as .' . (explode(',', $f['accept'])[0] ?: 'xlsx') . '.';
                 continue;
             }
             $dir = rtrim(cfg('runs_dir'), '/') . '/.uploads';

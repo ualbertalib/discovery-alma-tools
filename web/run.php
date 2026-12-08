@@ -73,10 +73,11 @@ foreach ($steps as $step => $s):
         }
         echo '<h2>' . h($label) . '</h2>';
     }
-    $kc = read_json("$dir/$step.status.json")['key_check'] ?? null;
-    if ($kc): ?>
+    $stepStatus = read_json("$dir/$step.status.json");
+    $checks = $stepStatus['key_checks'] ?? (isset($stepStatus['key_check']) ? [$stepStatus['key_check']] : []);
+    foreach ($checks as $kc): ?>
 <p><?= key_check_line($kc) ?></p>
-<?php endif;
+<?php endforeach;
     if (in_progress($s['state'])): ?>
 <div class="box warn"><span class="warn-text">Running…</span> This page updates by itself. You can leave it and come back later from the menu.</div>
 <?php elseif ($s['state'] === 'refused'): ?>

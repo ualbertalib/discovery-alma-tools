@@ -24,7 +24,7 @@ import time
 from dataclasses import asdict, dataclass
 
 from .alma import AlmaClient, AlmaError
-from .config import ENVIRONMENT_LABELS, Settings
+from .config import ENVIRONMENT_LABELS, ConfigError, Settings
 
 CACHE_NAME = "key_check.json"
 
@@ -36,6 +36,7 @@ class KeyCheck:
     message: str
     reported: str = ""        # what Alma says the key belongs to
     institution: str = ""
+    institution_code: str = ""
     alma_url: str = ""
     checked: float = 0.0
     fingerprint: str = ""
@@ -53,6 +54,7 @@ def verified(settings: Settings, environment: str, client: AlmaClient | None = N
     saved = latest(settings).get(environment) or {}
     age_hours = (time.time() - float(saved.get("checked", 0))) / 3600
     if (saved.get("ok") and saved.get("fingerprint") == fingerprint(settings, environment)
+            and saved.get("institution_code")
             and 0 <= age_hours < settings.key_check_hours):
         fields = {k: v for k, v in saved.items() if k in KeyCheck.__dataclass_fields__}
         return KeyCheck(**{**fields, "cached": True})
@@ -80,17 +82,19 @@ def check_key(settings: Settings, environment: str, client: AlmaClient | None = 
         else:
             reported = str(data.get("environment_type", "")).strip().lower()
             institution = str((data.get("institution") or {}).get("desc", ""))
+            institution_code = str((data.get("institution") or {}).get("value", ""))
             alma_url = str(data.get("alma_url", ""))
             if reported == environment:
                 result = KeyCheck(environment, True, f"Verified: the {label} key belongs to Alma {label}"
-                                  + (f" ({institution})." if institution else "."), reported, institution, alma_url)
+                                  + (f" ({institution})." if institution else "."), reported, institution,
+                                  institution_code, alma_url)
             else:
                 shown = ENVIRONMENT_LABELS.get(reported, reported or "an unknown environment")
                 result = KeyCheck(environment, False,
                                   f"STOPPED: the key set up as {label} belongs to Alma {shown}"
                                   + (f" ({alma_url})" if alma_url else "") + ". Nothing was done in Alma. "
                                   "Ask the administrator to fix the keys in the project's .env file.",
-                                  reported, institution, alma_url)
+                                  reported, institution, institution_code, alma_url)
     result.checked = time.time()
     result.fingerprint = fingerprint(settings, environment)
     save(settings, result)
@@ -117,3 +121,19 @@ def latest(settings: Settings) -> dict:
         return json.loads((settings.runs_dir / CACHE_NAME).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def sru_url(settings: Settings, check: KeyCheck) -> str:
+    """The institution's SRU address for the checked environment.
+
+    ALMA_SRU_URL_<ENVIRONMENT> in .env wins; otherwise it's built from what Alma reported in the
+    key check: <alma_url>view/sru/<institution code>, e.g.
+    https://ualberta-psb.alma.exlibrisgroup.com/view/sru/01UOA_INST for UAL's sandbox.
+    """
+    override = settings.sru_overrides.get(check.environment, "")
+    if override:
+        return override
+    if not (check.alma_url and check.institution_code):
+        raise ConfigError(f"The SRU address for {ENVIRONMENT_LABELS[check.environment]} isn't known. "
+                          f"Set ALMA_SRU_URL_{check.environment.upper()} in the project's .env file.")
+    return f"{check.alma_url.rstrip('/')}/view/sru/{check.institution_code}"

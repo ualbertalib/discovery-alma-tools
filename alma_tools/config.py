@@ -8,6 +8,8 @@ anything. Only this Python package reads the API keys; the PHP pages never do.
     ALMA_PRODUCTION_KEY    API key for Alma production
     ALMA_PRODUCTION_USERS  comma-separated usernames allowed to choose Production
     ALMA_RUNS_DIR          where run folders go (default <project>/runs)
+    ALMA_SRU_URL_SANDBOX   SRU address for the sandbox (default: worked out from the key check)
+    ALMA_SRU_URL_PRODUCTION  the same for production
     ALMA_KEY_CHECK_HOURS   how long a successful key check is trusted (default 24; 0 = check every run)
     ALMA_API_BASE          testing only: use this API address instead of Ex Libris's (e.g. a fake Alma)
 """
@@ -49,6 +51,7 @@ class Settings:
     runs_dir: Path = PROJECT_DIR / "runs"
     api_base_override: str = ""
     key_check_hours: float = 24
+    sru_overrides: dict[str, str] = field(default_factory=dict)
 
     @property
     def api_base(self) -> str:
@@ -92,4 +95,5 @@ def load_settings(env_file: Path | None = None) -> Settings:
         runs_dir=runs_dir,
         api_base_override=values.get("ALMA_API_BASE", "").rstrip("/"),
         key_check_hours=max(key_check_hours, 0),
+        sru_overrides={e: values.get(f"ALMA_SRU_URL_{e.upper()}", "").strip() for e in ENVIRONMENTS},
     )

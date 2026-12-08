@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .alma import AlmaClient, check_mms_id
 from .config import ENVIRONMENT_LABELS, ConfigError, Settings
-from .keycheck import KeyCheck, verified
+from .keycheck import KeyCheck, sru_url, verified
 from .runs import Run
 
 
@@ -32,7 +32,7 @@ class Field:
     default: str | float | bool = ""
     help: str = ""
     choices: tuple[tuple[str, str], ...] = ()      # (value, label) for "select"
-    accept: str = ""                                # file extension for "file", e.g. "xlsx"
+    accept: str = ""                                # file extension(s) for "file", e.g. "xlsx" or "csv,xlsx"
     minimum: float | None = None
     maximum: float | None = None
 
@@ -122,25 +122,37 @@ class Context:
     user: str
     environment: str | None
     params: dict
-    _client: AlmaClient | None = None
-    key_check: KeyCheck | None = None
+    _clients: dict = field(default_factory=dict)
+    key_checks: dict = field(default_factory=dict)     # environment -> KeyCheck, for every environment used
 
     def log(self, message: str = "") -> None:
         print(message, flush=True)
 
-    def client(self) -> AlmaClient:
-        """The Alma client for the chosen environment, once Alma has confirmed that the key really
-        belongs to that environment (see keycheck.py; a recent check of the same key is reused).
-        Raises ConfigError, stopping the run, if it doesn't."""
-        if self._client is None:
-            client = AlmaClient(self.settings.api_base, self.settings.api_key(self.environment))
-            check = verified(self.settings, self.environment, client)
-            self.key_check = check
+    def client(self, environment: str | None = None) -> AlmaClient:
+        """The Alma client for an environment (default: the one chosen in the form), once Alma has
+        confirmed that the key really belongs to that environment (see keycheck.py; a recent check
+        of the same key is reused). Raises ConfigError, stopping the run, if it doesn't."""
+        env = environment or self.environment
+        if env not in self._clients:
+            client = AlmaClient(self.settings.api_base, self.settings.api_key(env))
+            check = verified(self.settings, env, client)
+            self.key_checks[env] = check
             self.log(check.message + (" (from an earlier check)" if check.cached else ""))
             if not check.ok:
                 raise ConfigError(check.message)
-            self._client = client
-        return self._client
+            self._clients[env] = client
+        return self._clients[env]
+
+    @property
+    def key_check(self) -> KeyCheck | None:
+        """The key check for the chosen environment (or the first one used)."""
+        return self.key_checks.get(self.environment) or next(iter(self.key_checks.values()), None)
+
+    def sru_url(self, environment: str | None = None) -> str:
+        """The catalog's SRU address for an environment (checks its key first)."""
+        env = environment or self.environment
+        self.client(env)
+        return sru_url(self.settings, self.key_checks[env])
 
     @property
     def environment_label(self) -> str:
@@ -164,6 +176,8 @@ class Tool:
     description = ""     # a paragraph above the form
     fields: tuple[Field, ...] = ()
     uses_alma = True     # adds the Sandbox/Production choice
+    requires_production = False   # only for ALMA_PRODUCTION_USERS (tools that read or write Production),
+                                  # and no environment choice: the tool decides which environments it uses
     writes_to_alma = False
     actions: tuple[str, ...] = ()     # method names that can be offered as buttons after the run
 
@@ -172,21 +186,24 @@ class Tool:
 
     def manifest(self, environments: list[str]) -> dict:
         fields = [f.manifest() for f in self.fields]
-        if self.uses_alma:
+        if self.uses_alma and not self.requires_production:
             fields.append(Field(ENVIRONMENT_FIELD_NAME, "Alma environment", "select", default="sandbox",
                                 choices=tuple((e, ENVIRONMENT_LABELS[e]) for e in environments),
                                 help="Sandbox is the default. Production is only offered to people "
                                      "listed by the administrator.").manifest())
         return {"slug": self.slug, "name": self.name, "category": self.category, "summary": self.summary,
-                "description": self.description, "writes_to_alma": self.writes_to_alma, "fields": fields}
+                "description": self.description, "writes_to_alma": self.writes_to_alma,
+                "requires_production": self.requires_production, "fields": fields}
 
 
 def all_tools() -> dict[str, Tool]:
     # Imported here so that the tools can import this module.
     from .tools.basic_connection import BasicConnection
     from .tools.bib_validator.tool import BibValidator
+    from .tools.record_download import RecordDownload
+    from .tools.unique_title_search import UniqueTitleSearch
     from .tools.url_redirect import UrlRedirect
-    tools = [BasicConnection(), BibValidator(), UrlRedirect()]
+    tools = [BasicConnection(), RecordDownload(), BibValidator(), UniqueTitleSearch(), UrlRedirect()]
     return {t.slug: t for t in tools}
 
 
