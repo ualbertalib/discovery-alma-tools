@@ -40,7 +40,7 @@ python3 -m venv .venv
 ```bash
 .venv/bin/python dev/fake_alma.py                   # terminal 1: fake Alma on port 8098
 .venv/bin/python dev/fake_oclc.py                   # terminal 2: fake WorldCat on port 8097
-ALMA_DEV_USER=$USER ALMA_USERS=$USER ALMA_RUNS_DIR=/tmp/alma-runs \
+ALMA_DEV_USER=$USER ALMA_OWNERS=$USER ALMA_RUNS_DIR=/tmp/alma-runs \
   ALMA_SANDBOX_KEY=fake ALMA_PRODUCTION_KEY=fake-production \
   ALMA_API_BASE=http://127.0.0.1:8098/almaws/v1 \
   OCLC_CLIENT_ID=fake OCLC_CLIENT_SECRET=fake OCLC_REQUEST_DELAY=0 \
@@ -50,7 +50,7 @@ ALMA_DEV_USER=$USER ALMA_USERS=$USER ALMA_RUNS_DIR=/tmp/alma-runs \
 
 The fake Alma tells the environments apart by key, as real Alma does (`fake-production` is Production), and keeps a separate copy of the data for each. It has the Bib Validator's test records (MMS IDs `990000000000001`…`990000000000120`; `990000000000005` has one automatic fix), four serials (`…201`–`…204`) for the spreadsheet tools, a holding with items and a portfolio on `…001`, authority `9810000000001`, set `9000001`, and an SRU catalog search. Sample spreadsheets are in `dev/samples/`. The fake WorldCat finds two records for any ISBN or ISSN, except ISBNs ending in 0. The docstrings at the top of both files list everything. To see the site with only one environment, set the other key to a single space (`ALMA_PRODUCTION_KEY=' '`). Leaving it out, or setting it empty, doesn't work: PHP drops empty variables when it starts Python, and Python then uses the key from `.env`.
 
-**Against the real Alma Sandbox:** copy `.env.example` to `.env`, add `ALMA_SANDBOX_KEY`, add yourself to `ALMA_USERS`, and start PHP with only `ALMA_DEV_USER=$USER php -S 127.0.0.1:8099 -t web`.
+**Against the real Alma Sandbox:** copy `.env.example` to `.env`, add `ALMA_SANDBOX_KEY`, add yourself to `ALMA_OWNERS`, and start PHP with only `ALMA_DEV_USER=$USER php -S 127.0.0.1:8099 -t web`.
 
 `ALMA_DEV_USER` stands in for campus sign-in. It only works with PHP's own server (`php -S`), and is ignored under Apache.
 

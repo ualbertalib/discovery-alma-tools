@@ -29,7 +29,7 @@ from .runs import STEP_RE, Run, audit, create_run, open_run
 
 EXIT_OK, EXIT_FAILED, EXIT_ERROR, EXIT_INPUT = 0, 1, 2, 3
 NO_KEYS = "No Alma API key is set up yet. Ask the administrator to add one to the project's .env file."
-NOT_ALLOWED = "You are not on the list of Alma Tools users. Ask the administrator to add you (ALMA_USERS in .env)."
+NOT_ALLOWED = "You are not on the list of Alma Tools users. Ask an Alma Tools admin to add you on the Users page."
 
 
 # ---------------------------------------------------------------- shared steps
@@ -147,8 +147,10 @@ def describe(settings: Settings, user: str) -> dict:
                if allowed and (not t.requires_production or {"sandbox", "production"} <= set(environments))]
     tools = sorted(visible, key=lambda t: (
         CATEGORY_ORDER.index(t.category) if t.category in CATEGORY_ORDER else 99, t.name))
+    from .users import role
     return {
         "allowed": allowed,
+        "role": role(settings, user),
         "environments": environments,
         "keys_configured": {e: bool(settings.keys.get(e)) for e in environments},
         "oclc_configured": settings.oclc_configured,
@@ -165,6 +167,35 @@ def parse_pairs(pairs: list[str]) -> dict[str, str]:
         k, v = p.split("=", 1)
         out[k] = v
     return out
+
+
+def users_command(settings: Settings, args) -> int:
+    """The users subcommand. With --json: {"users": [...]} for list, {"message": ...} or {"error": ...}."""
+    from . import users
+    actor = args.user or getpass.getuser()
+    if not settings.allowed(actor):
+        out, code = {"error": NOT_ALLOWED}, EXIT_INPUT
+    elif args.action == "list":
+        out, code = {"users": users.list_users(settings), "can_manage": users.can_manage(settings, actor)}, EXIT_OK
+    else:
+        try:
+            if args.action == "add":
+                message = users.add(settings, actor, args.name, args.role)
+            elif args.action == "set-role":
+                message = users.set_role(settings, actor, args.name, args.role)
+            else:
+                message = users.remove(settings, actor, args.name)
+            out, code = {"message": message}, EXIT_OK
+        except users.UsersError as e:
+            out, code = {"error": str(e)}, EXIT_INPUT
+    if args.json:
+        print(json.dumps(out))
+    elif "users" in out:
+        for u in out["users"]:
+            print(f"  {u['role']:<6} {u['name']}" + (f"   (added by {u['added_by']})" if u["added_by"] else ""))
+    else:
+        print(out.get("message") or out.get("error"), file=sys.stdout if code == EXIT_OK else sys.stderr)
+    return code
 
 
 # ---------------------------------------------------------------- terminal output
@@ -230,6 +261,13 @@ def main(argv=None) -> int:
     p.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE")
     p.add_argument("--file", action="append", default=[], metavar="FIELD=PATH")
 
+    p = sub.add_parser("users", help="list, add, change or remove the people who may use Alma Tools")
+    p.add_argument("action", choices=["list", "add", "set-role", "remove"])
+    p.add_argument("name", nargs="?", default="", help="the username to add, change or remove")
+    p.add_argument("--role", default="user", choices=["user", "admin"])
+    p.add_argument("--user", default=None, help="who is making the change (default: your login name)")
+    p.add_argument("--json", action="store_true", help="(web pages) print the result as JSON")
+
     p = sub.add_parser("check-keys", help="ask Alma which environment each configured key belongs to")
     p.add_argument("--json", action="store_true", help="(web pages) print the results as JSON")
 
@@ -259,6 +297,9 @@ def main(argv=None) -> int:
     if args.command == "describe":
         print(json.dumps(describe(settings, args.user)))
         return EXIT_OK
+
+    if args.command == "users":
+        return users_command(settings, args)
 
     if args.command == "check-keys":
         results = [check_key(settings, e) for e in ("sandbox", "production") if settings.keys.get(e)]
