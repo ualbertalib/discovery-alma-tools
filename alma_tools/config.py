@@ -6,9 +6,9 @@ anything. Only this Python package reads the API keys; the PHP pages never do.
     ALMA_REGION            na, eu, ap, ca or cn (default na)
     ALMA_SANDBOX_KEY       API key for the Alma sandbox
     ALMA_PRODUCTION_KEY    API key for Alma production
-    ALMA_USERS             comma-separated usernames allowed to use Alma Tools at all. Empty = nobody:
-                           the server must list its staff (people in ALMA_PRODUCTION_USERS count too)
-    ALMA_PRODUCTION_USERS  comma-separated usernames allowed to choose Production
+    ALMA_USERS             comma-separated usernames allowed to use Alma Tools. Empty = nobody: the
+                           server must list its staff. Everyone listed may use every environment
+                           that has a key (Production is only offered when ALMA_PRODUCTION_KEY is set)
     ALMA_RUNS_DIR          where run folders go (default <project>/runs)
     ALMA_SRU_URL_SANDBOX   SRU address for the sandbox (default: worked out from the key check)
     ALMA_SRU_URL_PRODUCTION  the same for production
@@ -53,7 +53,6 @@ def read_env_file(path: Path) -> dict[str, str]:
 class Settings:
     region: str = "na"
     keys: dict[str, str] = field(default_factory=dict)        # environment -> API key ("" if not set)
-    production_users: frozenset[str] = frozenset()
     users: frozenset[str] = frozenset()
     runs_dir: Path = PROJECT_DIR / "runs"
     api_base_override: str = ""
@@ -75,16 +74,14 @@ class Settings:
 
     def allowed(self, user: str) -> bool:
         """May this person use Alma Tools at all? Only listed people: an empty list lets nobody in."""
-        return bool(user) and (user in self.users or user in self.production_users)
+        return bool(user) and user in self.users
 
     def environments_for(self, user: str) -> list[str]:
-        """The environments this user may choose. Sandbox for everyone; Production only for listed users."""
+        """The environments this user may choose: none if not listed; otherwise the Sandbox, and
+        Production when a Production key is set. (A missing Sandbox key is reported when a tool runs.)"""
         if not self.allowed(user):
             return []
-        allowed = ["sandbox"]
-        if user in self.production_users:
-            allowed.append("production")
-        return allowed
+        return ["sandbox"] + (["production"] if self.keys.get("production") else [])
 
     def api_key(self, environment: str) -> str:
         key = self.keys.get(environment, "")
@@ -119,7 +116,6 @@ def load_settings(env_file: Path | None = None) -> Settings:
     return Settings(
         region=region,
         keys={"sandbox": values.get("ALMA_SANDBOX_KEY", ""), "production": values.get("ALMA_PRODUCTION_KEY", "")},
-        production_users=user_list("ALMA_PRODUCTION_USERS"),
         users=user_list("ALMA_USERS"),
         runs_dir=runs_dir,
         api_base_override=values.get("ALMA_API_BASE", "").rstrip("/"),

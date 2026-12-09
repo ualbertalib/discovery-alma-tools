@@ -64,14 +64,17 @@ def start(capsys, tool, record_id, user="produser"):
     return new_run(capsys, tool, "--user", user, "--set", f"record_id={record_id}")
 
 
-def test_copy_tools_are_only_for_production_users(capsys):
+def test_copy_tools_only_with_a_production_key(capsys, monkeypatch):
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
     main(["describe", "--user", "alice"])
     slugs = [t["slug"] for t in json.loads(capsys.readouterr().out)["tools"]]
     assert "copy_bib_to_sandbox" not in slugs
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
     main(["describe", "--user", "produser"])
     tools = {t["slug"]: t for t in json.loads(capsys.readouterr().out)["tools"]}
     assert "copy_bib_to_sandbox" in tools
     assert [f["name"] for f in tools["copy_bib_to_sandbox"]["fields"]] == ["record_id"]   # no environment choice
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
     code = main(["new", "copy_authority_to_sandbox", "--user", "alice", "--set", "record_id=1234567"])
     assert code == EXIT_INPUT
 

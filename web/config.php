@@ -4,7 +4,7 @@
  *
  * The Alma settings and API keys are in the project's .env file, which only the
  * Python package reads; these pages never see the keys. Who may choose Production
- * is also set there (ALMA_PRODUCTION_USERS), so Python can check it itself.
+ * is also set there (ALMA_USERS), so Python can check it itself.
  * Read a setting with cfg('name') (lib.php). See docs/server-installation.md.
  *
  * @package AlmaTools

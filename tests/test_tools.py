@@ -21,17 +21,19 @@ from helpers import BASE, FIXTURE, MMS, bib_for, mock_conf, new_run, run
 # ---------------------------------------------------------------- describe and form checks
 
 
-def test_describe_offers_production_only_to_listed_users(capsys):
+def test_describe_offers_production_only_with_a_production_key(capsys, monkeypatch):
     main(["describe", "--user", "alice"])
-    assert json.loads(capsys.readouterr().out)["environments"] == ["sandbox"]
-    main(["describe", "--user", "produser"])
     data = json.loads(capsys.readouterr().out)
     assert data["environments"] == ["sandbox", "production"]
     env_field = [f for f in data["tools"][0]["fields"] if f["name"] == "environment"][0]
     assert [c[0] for c in env_field["choices"]] == ["sandbox", "production"]
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
+    main(["describe", "--user", "alice"])
+    assert json.loads(capsys.readouterr().out)["environments"] == ["sandbox"]
 
 
-def test_new_rejects_bad_input_and_production_for_others(capsys):
+def test_new_rejects_bad_input_and_production_without_a_key(capsys, monkeypatch):
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
     code = main(["new", "basic_connection", "--user", "alice", "--set", "mms_id=nope",
                  "--set", "environment=production", "--set", "sneaky=1"])
     assert code == EXIT_INPUT
@@ -42,10 +44,12 @@ def test_new_rejects_bad_input_and_production_for_others(capsys):
 def test_production_checked_again_when_running(capsys, monkeypatch):
     name = new_run(capsys, "basic_connection", "--user", "produser", "--set", f"mms_id={MMS}",
                    "--set", "environment=production")
-    # Someone else (not on the production list) can't run it.
-    assert run(name, user="alice") == EXIT_INPUT
-    # Removed from the list after creating it: refused too.
-    monkeypatch.setenv("ALMA_PRODUCTION_USERS", "")
+    # Production key removed after creating it: refused.
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
+    assert run(name, user="produser") == EXIT_INPUT
+    # Taken off the user list after creating it: refused too.
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
+    monkeypatch.setenv("ALMA_USERS", "alice")
     assert run(name, user="produser") == EXIT_INPUT
 
 
@@ -264,8 +268,8 @@ def test_check_keys_command_and_menu_cache(capsys):
     main(["describe", "--user", "produser"])
     checks = json.loads(capsys.readouterr().out)["key_checks"]
     assert checks["sandbox"]["ok"] and not checks["production"]["ok"]
-    main(["describe", "--user", "alice"])
-    assert set(json.loads(capsys.readouterr().out)["key_checks"]) == {"sandbox"}   # others don't see Production
+    main(["describe", "--user", "mallory"])
+    assert json.loads(capsys.readouterr().out)["key_checks"] == {}                 # unlisted people see nothing
 
 
 @pytest.mark.parametrize("url, gets_key", [
@@ -320,7 +324,7 @@ def test_empty_user_list_lets_nobody_in(monkeypatch):
     monkeypatch.setenv("ALMA_USERS", "")
     s = load_settings()
     assert not s.allowed("alice") and not s.allowed("")
-    assert s.allowed("produser")             # Production users are always listed users
+    assert not s.allowed("produser")
 
 
 def test_names_ending_in_a_newline_are_refused():

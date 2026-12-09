@@ -5,8 +5,8 @@ Rewrites of the three scripts in "Alma Testing/":
   Copy Authority to Sandbox      copy_authority_prod_to_sandbox_github.py
   Copy Authority to Production   copy_authority_sandbox_to_prod_github.py
 
-They read one environment and write the other, so they use both keys and are only for the
-people listed in ALMA_PRODUCTION_USERS. In two steps, like every tool that writes:
+They read one environment and write the other, so they use both keys and are only offered
+when a Production key is set. In two steps, like every tool that writes:
   run   reads the source record(s), saves them in the run folder and shows what would be copied
   copy  creates the copies from exactly what was shown (Alma gives them new IDs)
 Copying into Production is refused if Production already has a record with the same ID, which

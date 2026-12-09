@@ -15,8 +15,7 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("ALMA_RUNS_DIR", str(tmp_path / "runs"))
     monkeypatch.setenv("ALMA_SANDBOX_KEY", "sandbox-key")
     monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
-    monkeypatch.setenv("ALMA_PRODUCTION_USERS", "produser")
-    monkeypatch.setenv("ALMA_USERS", "alice,bob")
+    monkeypatch.setenv("ALMA_USERS", "alice,bob,produser")
     return tmp_path
 
 

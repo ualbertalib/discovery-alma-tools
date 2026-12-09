@@ -16,7 +16,7 @@ git clone <repository> alma-tools
 cd alma-tools
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env            # then fill in the keys and ALMA_PRODUCTION_USERS
+cp .env.example .env            # then fill in the Sandbox key and ALMA_USERS
 chgrp apache .env && chmod 640 .env
 mkdir -p runs && chgrp apache runs && chmod 2770 runs
 ```
@@ -41,7 +41,7 @@ Alias /alma-tools /opt/alma-tools/web
 </Directory>
 ```
 
-SSO must set `REMOTE_USER`. `Require valid-user` lets in everyone with a campus login, including students, so **Alma Tools only accepts the people listed in `ALMA_USERS` in `.env`** (plus those in `ALMA_PRODUCTION_USERS`). An empty list lets nobody in. Who may choose **Production** is set separately (`ALMA_PRODUCTION_USERS`). Python enforces both, so they hold even if a page is reached some other way. If your SSO can release a group (for example a library staff group), also require it in Apache, so non-staff are stopped before PHP runs.
+SSO must set `REMOTE_USER`. `Require valid-user` lets in everyone with a campus login, including students, so **Alma Tools only accepts the people listed in `ALMA_USERS` in `.env`** An empty list lets nobody in. Everyone listed can use the Sandbox and, once a Production key is set, Production. Python enforces this, so it holds even if a page is reached some other way. If your SSO can release a group (for example a library staff group), also require it in Apache, so non-staff are stopped before PHP runs.
 
 Serve the site over HTTPS only. The session cookie is marked secure when the request is HTTPS. `ALMA_DEV_USER` (for testing with PHP's own server) is ignored under Apache, so it can't bypass sign-in.
 
@@ -66,7 +66,7 @@ ausearch -m avc -ts recent
 
 - Run **Basic Connection** from the page against the Sandbox.
 - Run the **Bib Validator** on a Sandbox record, save the corrections, and check `runs/audit.log` for the `alma_write` line with your username.
-- Only then add a Production key and `ALMA_PRODUCTION_USERS`, and press **Check the keys now** on the menu page.
+- Only then add the Production key, and press **Check the keys now** on the **API keys** page. From then on, everyone in `ALMA_USERS` can choose Production.
 
 Every key needs the **Configuration – <environment> – Read-only** permission as well as Bibs. Alma Tools uses it to ask Alma which environment the key belongs to (`environment_type` in `GET /almaws/v1/conf/general`), and stops runs if it doesn't match. A successful check is reused for `ALMA_KEY_CHECK_HOURS` (default 24); changing a key in `.env` triggers a new check on the next run. From the shell: `sudo -u apache .venv/bin/python -m alma_tools check-keys`.
 

@@ -65,14 +65,14 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
         errors["_"] = not_configured_message()
     environment = None
     if tool.requires_production and "production" not in settings.environments_for(user):
-        errors["_"] = "This tool works with Alma Production, so it's only for people the administrator has listed."
+        errors["_"] = "This tool uses Alma Production, and no Production API key is set up."
     elif tool.requires_production:
         environment = "production"
     elif tool.uses_alma:
         environment = (values.get(ENVIRONMENT_FIELD_NAME) or "sandbox").strip()
         if environment not in settings.environments_for(user):
             errors[ENVIRONMENT_FIELD_NAME] = (f"You can't use {ENVIRONMENT_LABELS.get(environment, environment)}. "
-                                              "Ask the administrator if you need Production.")
+                                              "No API key is set up for it.")
     allowed = {f.name for f in tool.fields} | ({ENVIRONMENT_FIELD_NAME} if not tool.requires_production else set())
     unknown = set(values) - allowed
     for name in unknown:
@@ -94,7 +94,7 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
     elif not STEP_RE.match(step):
         problem = f"'{step}' is not a step name."
     elif tool.requires_production and "production" not in settings.environments_for(user):
-        problem = "This tool is only for people allowed to use Alma Production."
+        problem = "This tool uses Alma Production, and no Production API key is set up."
     elif tool.uses_alma and info.get("environment") not in settings.environments_for(user):
         problem = f"You can't use {ENVIRONMENT_LABELS.get(info.get('environment'), '?')}."
     elif run.status(step):

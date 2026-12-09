@@ -184,7 +184,7 @@ class Tool:
     fields: tuple[Field, ...] = ()
     uses_alma = True     # adds the Sandbox/Production choice
     uses_oclc = False    # needs OCLC_CLIENT_ID / OCLC_CLIENT_SECRET
-    requires_production = False   # only for ALMA_PRODUCTION_USERS (tools that read or write Production),
+    requires_production = False   # offered only when a Production key is set (tools that read or write Production),
                                   # and no environment choice: the tool decides which environments it uses
     writes_to_alma = False
     actions: tuple[str, ...] = ()     # method names that can be offered as buttons after the run
