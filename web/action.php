@@ -14,7 +14,7 @@ require __DIR__ . '/lib.php';
 $user = start();
 check_post();
 $name = (string)($_POST['id'] ?? '');
-run_dir($name);   // stops with 404 unless it's a real run
+run_dir_for($name, $user);   // stops with 404 unless it's a run this user may see
 $step = (string)($_POST['step'] ?? '');
 if (($_POST['confirm'] ?? '') !== '1' || $step === 'run') {
     http_response_code(400);

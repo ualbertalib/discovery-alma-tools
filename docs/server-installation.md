@@ -41,7 +41,9 @@ Alias /alma-tools /opt/alma-tools/web
 </Directory>
 ```
 
-SSO must set `REMOTE_USER`. To limit the tools to named staff, list them in `allowed_users` in `web/config.php`. Who may choose **Production** is set separately in `.env` (`ALMA_PRODUCTION_USERS`), so the Python part can enforce it.
+SSO must set `REMOTE_USER`. `Require valid-user` lets in everyone with a campus login, including students, so **Alma Tools only accepts the people listed in `ALMA_USERS` in `.env`** (plus those in `ALMA_PRODUCTION_USERS`). An empty list lets nobody in. Who may choose **Production** is set separately (`ALMA_PRODUCTION_USERS`). Python enforces both, so they hold even if a page is reached some other way. If your SSO can release a group (for example a library staff group), also require it in Apache, so non-staff are stopped before PHP runs.
+
+Serve the site over HTTPS only. The session cookie is marked secure when the request is HTTPS. `ALMA_DEV_USER` (for testing with PHP's own server) is ignored under Apache, so it can't bypass sign-in.
 
 PHP settings:
 - `proc_open` must not be in `disable_functions`.

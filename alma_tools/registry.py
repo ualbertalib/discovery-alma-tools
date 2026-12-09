@@ -201,7 +201,9 @@ class Tool:
                                      "listed by the administrator.").manifest())
         return {"slug": self.slug, "name": self.name, "category": self.category, "summary": self.summary,
                 "description": self.description, "writes_to_alma": self.writes_to_alma,
-                "requires_production": self.requires_production, "uses_oclc": self.uses_oclc, "fields": fields}
+                "requires_production": self.requires_production, "uses_oclc": self.uses_oclc, "fields": fields,
+                # Cross-environment tools: [reads from, writes to], so the pages can say so.
+                "copies": [self.source, self.target] if hasattr(self, "source") and hasattr(self, "target") else None}
 
 
 def all_tools() -> dict[str, Tool]:

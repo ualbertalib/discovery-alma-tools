@@ -18,9 +18,9 @@
 declare(strict_types=1);
 
 /** A run folder's name, e.g. "20261208-141500-bib_validator-a1b2c3". Must match RUN_NAME_RE in alma_tools/runs.py. */
-const RUN_RE = '/^\d{8}-\d{6}-[a-z][a-z0-9_]{0,40}-[0-9a-f]{6}$/';
+const RUN_RE = '/^\d{8}-\d{6}-[a-z][a-z0-9_]{0,40}-[0-9a-f]{6}$/D';
 /** A step: "run" or an action such as "apply". Must match STEP_RE in alma_tools/runs.py. */
-const STEP_RE = '/^[a-z][a-z0-9_]{0,40}$/';
+const STEP_RE = '/^[a-z][a-z0-9_]{0,40}$/D';
 /** File types people can download from a run's outputs/ folder => Content-Type. */
 const DOWNLOAD_TYPES = [
     'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -67,25 +67,26 @@ function h($s): string
 
 /**
  * Set up the request: time zone, session, form token and the signed-in user.
- * Stops with 403 if nobody is signed in or the user isn't in 'allowed_users'. Every page calls this first.
+ * Stops with 403 if nobody is signed in or the user isn't listed in ALMA_USERS (.env; Python
+ * decides, see Settings.allowed). Every page calls this first.
  *
  * @return string The signed-in username.
  */
 function start(): string
 {
     date_default_timezone_set(cfg('timezone'));
-    session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax']);
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'cookie_secure' => $https]);
     if (empty($_SESSION['csrf'])) {
         $_SESSION['csrf'] = bin2hex(random_bytes(16));
     }
     $user = (string)($_SERVER[cfg('user_var')] ?? '');
-    if ($user === '') {
-        $user = (string)cfg('dev_user');   // only when testing locally with `php -S`
+    if ($user === '' && PHP_SAPI === 'cli-server') {
+        $user = (string)cfg('dev_user');   // only PHP's own test server (`php -S`), never Apache
     }
-    $allowed = cfg('allowed_users');
-    if ($user === '' || ($allowed && !in_array($user, $allowed, true))) {
+    if ($user === '' || !manifest($user)['allowed']) {
         http_response_code(403);
-        exit('Not signed in, or not allowed to use Alma Tools.');
+        exit('Not signed in, or not on the list of Alma Tools users. Ask the administrator to add you.');
     }
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
@@ -208,6 +209,25 @@ function run_dir(string $name): string
     return $dir;
 }
 
+/**
+ * A run's folder, for pages showing it to $user. Production runs are only shown to people
+ * allowed to use Production; for anyone else they don't exist (404).
+ */
+function run_dir_for(string $name, string $user): string
+{
+    $dir = run_dir($name);
+    if (!can_see(read_json("$dir/run.json"), $user)) {
+        not_found('Run not found.');
+    }
+    return $dir;
+}
+
+/** May $user see a run with this run.json? Sandbox runs: every Alma Tools user. Production runs: Production users. */
+function can_see(array $info, string $user): bool
+{
+    return ($info['environment'] ?? '') !== 'production' || in_array('production', manifest($user)['environments'], true);
+}
+
 /** Read a JSON file, or [] if missing or broken. */
 function read_json(string $path): array
 {
@@ -299,12 +319,13 @@ function in_progress(string $state): bool
 }
 
 /**
- * The most recent runs, newest first.
+ * The most recent runs $user may see, newest first.
  *
- * @param int $limit How many.
+ * @param string $user  Signed-in user.
+ * @param int    $limit How many.
  * @return array<int, array{name: string, info: array, state: string, summary: string}>
  */
-function recent_runs(int $limit = 20): array
+function recent_runs(string $user, int $limit = 20): array
 {
     $names = [];
     foreach (scandir(cfg('runs_dir')) ?: [] as $n) {
@@ -314,9 +335,12 @@ function recent_runs(int $limit = 20): array
     }
     rsort($names);   // names start with the date and time
     $out = [];
-    foreach (array_slice($names, 0, $limit) as $n) {
+    foreach ($names as $n) {
+        if (count($out) >= $limit) {
+            break;
+        }
         $dir = rtrim(cfg('runs_dir'), '/') . "/$n";
-        if (!is_file("$dir/run.json")) {
+        if (!is_file("$dir/run.json") || !can_see(read_json("$dir/run.json"), $user)) {
             continue;
         }
         $s = step_state($n, 'run');
@@ -356,10 +380,14 @@ function downloadable(string $f): bool
  * @param string $title Browser tab title.
  * @param string $user  Signed-in user.
  * @param string $head  Extra HTML for <head>, e.g. the auto-refresh while a run is going.
- * @param string $env   The Alma environment the page is about ("production" turns the top bar red), or "".
+ * @param string $env   Which Alma data the page shows or changes, for the banner under the header:
+ *                      "sandbox", "production", "choose" (a form whose environment field decides),
+ *                      "copy:<from>:<to>" (a tool that reads one environment and writes the other),
+ *                      or "" (no Alma data: no banner).
  */
 function page_start(string $title, string $user, string $head = '', string $env = ''): void
 {
+    $production = $env === 'production' || (str_starts_with($env, 'copy:') && str_contains($env, 'production'));
     ?><!doctype html>
 <html lang="en">
 <head>
@@ -392,28 +420,41 @@ function page_start(string $title, string $user, string $head = '', string $env 
   form.tool label.f { display:block; font-weight:600; margin:16px 0 4px; }
   form.tool input[type=text], form.tool input[type=number], form.tool select { font:inherit; padding:5px 7px; width:100%; max-width:440px; }
   .help { color:var(--muted); font-size:13px; margin:2px 0 0; } .err { color:var(--bad); font-size:14px; margin:2px 0 0; }
-  .nav { display:flex; align-items:center; gap:18px; }
+  .nav { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
   header.production { background:var(--bad); border-color:var(--bad); }
   header.production, header.production a, header.production .muted, header.production summary { color:#fff; }
-  .envbar { font-weight:700; letter-spacing:.04em; }
   details.menu { position:relative; }
   details.menu summary { cursor:pointer; list-style:none; font-weight:600; color:var(--accent); }
   details.menu summary::-webkit-details-marker { display:none; }
   details.menu summary::after { content:" \25BE"; }
   details.menu ul { position:absolute; right:0; z-index:10; margin:6px 0 0; padding:6px 0; list-style:none; min-width:210px;
                     background:var(--bg); border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.12); }
+  details.menu ul.wide { min-width:340px; }
   details.menu li a { display:block; padding:6px 14px; font-weight:400; color:var(--fg); }
   details.menu li a:hover { background:var(--soft); }
   details.menu li.head { padding:6px 14px 2px; font-size:12px; color:var(--muted); text-transform:uppercase; }
+  details.menu li.empty { padding:6px 14px; color:var(--muted); }
+  details.menu li.all a { border-top:1px solid var(--line); margin-top:4px; color:var(--accent); font-weight:600; }
+  a.navlink { color:var(--accent); }
+  /* Which Alma data the page is about: a stripe under the header. */
+  .envbanner { padding:10px 20px; font-weight:600; border-bottom:1px solid; }
+  .envbanner strong { letter-spacing:.06em; margin-right:8px; }
+  .envbanner.sandbox { background:#fff4ce; border-color:#e0c04a; color:#5c4400; }
+  .envbanner.production { background:var(--bad); border-color:#8a1a12; color:#fff; }
+  /* On a form with an environment choice, show the banner (and header colour) for the option chosen. */
+  body:has(#f_environment option[value=production]:checked) .envbanner.sandbox { display:none; }
+  body:not(:has(#f_environment option[value=production]:checked)) .envbanner.choose.production { display:none; }
+  body:has(#f_environment option[value=production]:checked) header { background:var(--bad); border-color:var(--bad); }
+  body:has(#f_environment option[value=production]:checked) header :is(a, .muted, summary) { color:#fff; }
+  .env { font-size:12px; font-weight:700; border-radius:4px; padding:1px 6px; white-space:nowrap; }
+  .env.production { background:var(--bad); color:#fff; } .env.sandbox { background:#fff4ce; color:#5c4400; border:1px solid #e0c04a; }
   article.doc table { margin:10px 0 16px; font-size:14px; } article.doc th { background:var(--soft); }
   article.doc code { font-size:13px; background:var(--soft); padding:1px 4px; border-radius:3px; }
   article.doc pre.code { background:var(--soft); border:1px solid var(--line); border-radius:6px; padding:10px 12px; white-space:pre; overflow-x:auto; max-height:none; }
 </style>
 </head>
 <body>
-<header<?= $env === 'production' ? ' class="production"' : '' ?>><a href="index.php">Alma Tools</a>
-<?php if ($env !== ''): ?>  <span class="envbar"><?= $env === 'production' ? 'ALMA PRODUCTION' : 'Alma Sandbox' ?></span>
-<?php endif; ?>
+<header<?= $production ? ' class="production"' : '' ?>><a href="index.php">Alma Tools</a>
   <span class="nav">
     <details class="menu"><summary>Tools</summary>
       <ul>
@@ -423,6 +464,15 @@ function page_start(string $title, string $user, string $head = '', string $env 
 <?php endforeach; ?>
       </ul>
     </details>
+    <details class="menu"><summary>Recent runs</summary>
+      <ul class="wide">
+<?php $recent = recent_runs($user, 10); if (!$recent): ?>        <li class="empty">None yet.</li>
+<?php endif; foreach ($recent as $r): ?>        <li><a href="run.php?id=<?= h(rawurlencode($r['name'])) ?>"><?= env_tag((string)($r['info']['environment'] ?? '')) ?>
+          <?= h(when((int)($r['info']['created'] ?? 0))) ?> · <?= h(tool_name($user, $r['info'])) ?> · <?= h($r['info']['user'] ?? '') ?></a></li>
+<?php endforeach; ?>        <li class="all"><a href="runs.php">All recent runs</a></li>
+      </ul>
+    </details>
+    <a class="navlink" href="keys.php">API keys</a>
     <details class="menu"><summary>Help</summary>
       <ul>
 <?php foreach (DOCS as $doc => [$label]): ?>        <li><a href="help.php?doc=<?= h($doc) ?>"><?= h($label) ?></a></li>
@@ -432,8 +482,85 @@ function page_start(string $title, string $user, string $head = '', string $env 
     <span class="muted">Signed in as <?= h($user) ?></span>
   </span>
 </header>
+<?= env_banner($env) ?>
 <main>
 <?php
+}
+
+/**
+ * The stripe under the header saying which Alma data the page shows or changes. See page_start().
+ *
+ * @param string $env "sandbox", "production", "choose", "copy:<from>:<to>" or "".
+ * @return string HTML.
+ */
+function env_banner(string $env): string
+{
+    $sandbox = '<div class="envbanner sandbox%s"><strong>SANDBOX</strong>%s</div>';
+    $production = '<div class="envbanner production%s"><strong>PRODUCTION</strong>%s</div>';
+    $sandboxText = 'You are looking at and changing Alma Sandbox (test) data. Changes here don&rsquo;t affect the live catalogue.';
+    $productionText = 'You are looking at and changing LIVE Alma Production data. Changes here affect the real catalogue.';
+    if ($env === 'sandbox') {
+        return sprintf($sandbox, '', $sandboxText);
+    }
+    if ($env === 'production') {
+        return sprintf($production, '', $productionText);
+    }
+    if ($env === 'choose') {   // both are printed; CSS shows the one for the option chosen in the form
+        return sprintf($sandbox, ' choose', $sandboxText) . "\n" . sprintf($production, ' choose', $productionText);
+    }
+    if (str_starts_with($env, 'copy:')) {
+        [, $from, $to] = array_pad(explode(':', $env), 3, '');
+        $text = 'This tool reads Alma ' . h(ucfirst($from)) . ' data and writes to Alma ' . h(ucfirst($to)) . '.'
+            . ($to === 'production' ? ' Changes affect the real catalogue.' : ' Production records are not changed.');
+        return sprintf($production, '', $text);
+    }
+    return '';
+}
+
+/** A small coloured "Production" / "Sandbox" label, or "" for runs that don't use Alma. */
+function env_tag(string $env): string
+{
+    return in_array($env, ['production', 'sandbox'], true)
+        ? '<span class="env ' . $env . '">' . h(ucfirst($env)) . '</span>' : '';
+}
+
+/** The tool's name for a run (from run.json), even if the tool no longer exists. */
+function tool_name(string $user, array $info): string
+{
+    $t = find_tool($user, (string)($info['tool'] ?? ''));
+    return (string)($t['name'] ?? $info['tool'] ?? '');
+}
+
+/**
+ * The banner setting (see page_start) for a run: copy tools say both directions.
+ *
+ * @param array|null $tool The tool's manifest entry, or null.
+ * @param array      $info The run's run.json.
+ */
+function run_env(?array $tool, array $info): string
+{
+    if (!empty($tool['copies'])) {
+        return 'copy:' . $tool['copies'][0] . ':' . $tool['copies'][1];
+    }
+    return (string)($info['environment'] ?? '');
+}
+
+/**
+ * The banner setting for a tool's form page.
+ *
+ * @param array $tool The tool's manifest entry.
+ */
+function tool_env(array $tool): string
+{
+    if (!empty($tool['copies'])) {
+        return 'copy:' . $tool['copies'][0] . ':' . $tool['copies'][1];
+    }
+    foreach ($tool['fields'] as $f) {
+        if ($f['name'] === 'environment') {
+            return count($f['choices']) > 1 ? 'choose' : 'sandbox';
+        }
+    }
+    return '';
 }
 
 /** Print the end of a page. */

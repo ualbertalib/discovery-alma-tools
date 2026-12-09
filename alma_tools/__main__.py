@@ -28,6 +28,7 @@ from .registry import CATEGORY_ORDER, ENVIRONMENT_FIELD_NAME, Context, Result, T
 from .runs import STEP_RE, Run, audit, create_run, open_run
 
 EXIT_OK, EXIT_FAILED, EXIT_ERROR, EXIT_INPUT = 0, 1, 2, 3
+NOT_ALLOWED = "You are not on the list of Alma Tools users. Ask the administrator to add you (ALMA_USERS in .env)."
 
 
 # ---------------------------------------------------------------- shared steps
@@ -36,6 +37,8 @@ EXIT_OK, EXIT_FAILED, EXIT_ERROR, EXIT_INPUT = 0, 1, 2, 3
 def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: dict[str, Path]):
     """Check submitted values against the tool's fields. Returns (params, environment, files, errors)."""
     params, errors, clean_files = {}, {}, {}
+    if not settings.allowed(user):
+        return params, None, clean_files, {"_": NOT_ALLOWED}
     for f in tool.fields:
         if f.type == "file":
             path = files.get(f.name)
@@ -86,7 +89,9 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
         return EXIT_ERROR
 
     problem = None
-    if not STEP_RE.match(step):
+    if not settings.allowed(user):
+        problem = NOT_ALLOWED
+    elif not STEP_RE.match(step):
         problem = f"'{step}' is not a step name."
     elif tool.requires_production and "production" not in settings.environments_for(user):
         problem = "This tool is only for people allowed to use Alma Production."
@@ -133,10 +138,13 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
 
 def describe(settings: Settings, user: str) -> dict:
     environments = settings.environments_for(user)
-    visible = [t for t in all_tools().values() if not t.requires_production or "production" in environments]
+    allowed = settings.allowed(user)
+    visible = [t for t in all_tools().values()
+               if allowed and (not t.requires_production or "production" in environments)]
     tools = sorted(visible, key=lambda t: (
         CATEGORY_ORDER.index(t.category) if t.category in CATEGORY_ORDER else 99, t.name))
     return {
+        "allowed": allowed,
         "environments": environments,
         "keys_configured": {e: bool(settings.keys.get(e)) for e in environments},
         "oclc_configured": settings.oclc_configured,

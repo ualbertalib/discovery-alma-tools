@@ -25,8 +25,9 @@ from pathlib import Path
 
 from .config import Settings
 
-RUN_NAME_RE = re.compile(r"^\d{8}-\d{6}-[a-z][a-z0-9_]{0,40}-[0-9a-f]{6}$")
-STEP_RE = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
+# \Z, not $: "$" would also accept a name ending in a newline.
+RUN_NAME_RE = re.compile(r"^\d{8}-\d{6}-[a-z][a-z0-9_]{0,40}-[0-9a-f]{6}\Z")
+STEP_RE = re.compile(r"^[a-z][a-z0-9_]{0,40}\Z")
 
 
 def _write_json(path: Path, data) -> None:

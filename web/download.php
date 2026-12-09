@@ -10,10 +10,10 @@
  * @package AlmaTools
  */
 require __DIR__ . '/lib.php';
-start();
+$user = start();
 $name = (string)($_GET['id'] ?? '');
 $file = (string)($_GET['file'] ?? '');
-$dir = run_dir($name);
+$dir = run_dir_for($name, $user);
 $path = "$dir/outputs/$file";
 if (!downloadable($file) || !is_file($path)) {
     not_found('File not found.');

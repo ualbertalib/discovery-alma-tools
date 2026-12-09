@@ -266,3 +266,65 @@ def test_check_keys_command_and_menu_cache(capsys):
     assert checks["sandbox"]["ok"] and not checks["production"]["ok"]
     main(["describe", "--user", "alice"])
     assert set(json.loads(capsys.readouterr().out)["key_checks"]) == {"sandbox"}   # others don't see Production
+
+
+@pytest.mark.parametrize("url, gets_key", [
+    (f"{BASE}/bibs/1", True),
+    ("http://api-na.hosted.exlibrisgroup.com/almaws/v1/bibs/1", False),      # never unencrypted
+    ("https://evilhosted.exlibrisgroup.com/almaws/v1/bibs/1", False),         # not an Ex Libris host
+    ("https://api-na.hosted.exlibrisgroup.com.evil.example/almaws/v1/", False),
+    ("https://hosted.exlibrisgroup.com@evil.example/almaws/v1/", False),
+])
+def test_alma_key_only_for_https_ex_libris_hosts(url, gets_key):
+    assert ("apikey=k" in ur.with_alma_api_key(url, "k")) == gets_key
+
+
+def test_connections_go_to_the_checked_address(monkeypatch):
+    """DNS rebinding: the request must connect to the address check_public approved,
+    not to whatever the host's DNS answers a moment later."""
+    connected = []
+
+    def fake_connect(address, *args, **kwargs):
+        connected.append(address)
+        raise OSError("not really connecting")
+
+    monkeypatch.setattr(ur, "_create_connection", fake_connect)
+    result = ur.follow_redirects("http://v.example/watch=1", requests.Session(), resolver=public, timeout=2)
+    assert result.startswith("no redirect (error:")
+    assert connected and all(host == "93.184.216.34" for host, port in connected)
+    import urllib3.util.connection
+    assert urllib3.util.connection.create_connection is not ur._pinned_create_connection   # put back
+    assert not ur._PINNED                                                                  # cleared
+
+
+# ---------------------------------------------------------------- who may use Alma Tools
+
+
+def test_unlisted_user_gets_nothing(capsys, settings):
+    from alma_tools.__main__ import describe
+    m = describe(settings, "mallory")
+    assert m["allowed"] is False and m["tools"] == [] and m["environments"] == []
+    assert describe(settings, "alice")["allowed"] and describe(settings, "produser")["allowed"]
+
+
+def test_unlisted_user_cannot_make_or_run_a_run(capsys):
+    assert main(["new", "basic_connection", "--user", "mallory", "--set", f"mms_id={MMS}"]) == EXIT_INPUT
+    assert "not on the list" in capsys.readouterr().out
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name, user="mallory") == EXIT_INPUT
+    assert "not on the list" in capsys.readouterr().err
+
+
+def test_empty_user_list_lets_nobody_in(monkeypatch):
+    from alma_tools.config import load_settings
+    monkeypatch.setenv("ALMA_USERS", "")
+    s = load_settings()
+    assert not s.allowed("alice") and not s.allowed("")
+    assert s.allowed("produser")             # Production users are always listed users
+
+
+def test_names_ending_in_a_newline_are_refused():
+    from alma_tools.runs import RUN_NAME_RE, STEP_RE
+    assert STEP_RE.match("apply") and not STEP_RE.match("apply\n")
+    assert RUN_NAME_RE.match("20261208-141500-bib_validator-a1b2c3")
+    assert not RUN_NAME_RE.match("20261208-141500-bib_validator-a1b2c3\n")

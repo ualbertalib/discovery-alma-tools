@@ -1,6 +1,6 @@
 # Staff guide
 
-Alma Tools runs Alma workflows from your browser. Choose a tool from the menu, fill in its form, and the page shows the result. Every use of a tool is a **run**. Runs are listed under **Recent runs** on the menu page, so you can leave a long run and come back to it later.
+Alma Tools runs Alma workflows from your browser. Choose a tool from the menu, fill in its form, and the page shows the result. Every use of a tool is a **run**. Runs are listed in the **Recent runs** menu at the top of every page (and on its **All recent runs** page), so you can leave a long run and come back to it later. The **API keys** page shows whether Alma Tools can reach Alma Sandbox and Production.
 
 ## Sandbox and Production
 
@@ -9,7 +9,7 @@ Each tool that talks to Alma asks which **Alma environment** to use:
 - **Sandbox** is the default, and everyone can use it. Try new tools and new kinds of records there first.
 - **Production** is only offered to people the administrator has listed. If you need it, ask.
 
-The run page always shows which environment a run used, and the top bar turns red for Production.
+A coloured stripe under the top bar always says which data you are looking at or about to change: yellow **SANDBOX** (test data) or red **PRODUCTION** (the live catalogue). On a tool's form it changes as soon as you choose the environment, and the top bar turns red for Production. Production runs are only visible to people allowed to use Production.
 
 Alma Tools asks Alma which environment each API key really belongs to. If a key was set up in the wrong place, for example a Production key on the Sandbox line, runs stop before anything is read or changed, and the menu page shows a red ✗ next to that key. Tell the administrator. A successful check is reused for a day, but a key that changes is checked again on the next run. The menu's **Check the keys now** button checks straight away.
 

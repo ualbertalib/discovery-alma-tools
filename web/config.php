@@ -26,11 +26,10 @@ return [
     // The server variable that holds the signed-in user (set by the web server's SSO).
     'user_var' => 'REMOTE_USER',
 
-    // Only for testing on your own computer with `php -S` (no SSO there). Never set ALMA_DEV_USER on the server.
+    // Only for testing on your own computer with `php -S` (no SSO there). Ignored under Apache.
     'dev_user' => getenv('ALMA_DEV_USER') ?: '',
 
-    // Usernames allowed to use the tools, e.g. ['jsmith', 'adoe']. Empty = everyone the SSO lets through.
-    'allowed_users' => [],
+    // Who may use the tools is set in .env (ALMA_USERS), so the Python part can enforce it too.
 
     // Largest file accepted for uploads. PHP's upload_max_filesize and post_max_size must be at least this.
     'max_upload_mb' => 10,
