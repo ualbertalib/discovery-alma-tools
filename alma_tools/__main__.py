@@ -28,6 +28,8 @@ from .registry import CATEGORY_ORDER, ENVIRONMENT_FIELD_NAME, Context, Result, T
 from .runs import STEP_RE, Run, audit, create_run, open_run
 
 EXIT_OK, EXIT_FAILED, EXIT_ERROR, EXIT_INPUT = 0, 1, 2, 3
+NO_KEYS = "No Alma API key is set up yet. Ask the administrator to add one to the project's .env file."
+NOT_ALLOWED = "You are not on the list of Alma Tools users. Ask the administrator to add you (ALMA_USERS in .env)."
 
 
 # ---------------------------------------------------------------- shared steps
@@ -36,6 +38,8 @@ EXIT_OK, EXIT_FAILED, EXIT_ERROR, EXIT_INPUT = 0, 1, 2, 3
 def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: dict[str, Path]):
     """Check submitted values against the tool's fields. Returns (params, environment, files, errors)."""
     params, errors, clean_files = {}, {}, {}
+    if not settings.allowed(user):
+        return params, None, clean_files, {"_": NOT_ALLOWED}
     for f in tool.fields:
         if f.type == "file":
             path = files.get(f.name)
@@ -61,15 +65,18 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
         from .oclc import not_configured_message
         errors["_"] = not_configured_message()
     environment = None
-    if tool.requires_production and "production" not in settings.environments_for(user):
-        errors["_"] = "This tool works with Alma Production, so it's only for people the administrator has listed."
+    environments = settings.environments_for(user)
+    if tool.requires_production and not {"sandbox", "production"} <= set(environments):
+        errors["_"] = "This tool uses both Alma Sandbox and Production, and both API keys must be set up."
     elif tool.requires_production:
         environment = "production"
+    elif tool.uses_alma and not environments:
+        errors["_"] = NO_KEYS
     elif tool.uses_alma:
-        environment = (values.get(ENVIRONMENT_FIELD_NAME) or "sandbox").strip()
-        if environment not in settings.environments_for(user):
+        environment = (values.get(ENVIRONMENT_FIELD_NAME) or environments[0]).strip()
+        if environment not in environments:
             errors[ENVIRONMENT_FIELD_NAME] = (f"You can't use {ENVIRONMENT_LABELS.get(environment, environment)}. "
-                                              "Ask the administrator if you need Production.")
+                                              "No API key is set up for it.")
     allowed = {f.name for f in tool.fields} | ({ENVIRONMENT_FIELD_NAME} if not tool.requires_production else set())
     unknown = set(values) - allowed
     for name in unknown:
@@ -86,10 +93,12 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
         return EXIT_ERROR
 
     problem = None
-    if not STEP_RE.match(step):
+    if not settings.allowed(user):
+        problem = NOT_ALLOWED
+    elif not STEP_RE.match(step):
         problem = f"'{step}' is not a step name."
-    elif tool.requires_production and "production" not in settings.environments_for(user):
-        problem = "This tool is only for people allowed to use Alma Production."
+    elif tool.requires_production and not {"sandbox", "production"} <= set(settings.environments_for(user)):
+        problem = "This tool uses both Alma Sandbox and Production, and both API keys must be set up."
     elif tool.uses_alma and info.get("environment") not in settings.environments_for(user):
         problem = f"You can't use {ENVIRONMENT_LABELS.get(info.get('environment'), '?')}."
     elif run.status(step):
@@ -133,10 +142,13 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
 
 def describe(settings: Settings, user: str) -> dict:
     environments = settings.environments_for(user)
-    visible = [t for t in all_tools().values() if not t.requires_production or "production" in environments]
+    allowed = settings.allowed(user)
+    visible = [t for t in all_tools().values()
+               if allowed and (not t.requires_production or {"sandbox", "production"} <= set(environments))]
     tools = sorted(visible, key=lambda t: (
         CATEGORY_ORDER.index(t.category) if t.category in CATEGORY_ORDER else 99, t.name))
     return {
+        "allowed": allowed,
         "environments": environments,
         "keys_configured": {e: bool(settings.keys.get(e)) for e in environments},
         "oclc_configured": settings.oclc_configured,
@@ -196,7 +208,8 @@ def tool_parser(sub, tool: Tool) -> None:
                            help=(f.help or f.label) + (f" (default: {f.default})" if f.default not in ("", None) else ""),
                            **extra)
     if tool.uses_alma and not tool.requires_production:
-        p.add_argument("--environment", default="sandbox", choices=["sandbox", "production"])
+        p.add_argument("--environment", default=None, choices=["sandbox", "production"],
+                       help="Default: the first environment with a key (Sandbox if both are set up).")
     p.add_argument("--user", default=None, help="Your username, for the audit log (default: your login name).")
 
 
@@ -294,7 +307,7 @@ def main(argv=None) -> int:
             values[f.name] = "1" if v else ""
         elif v is not None:
             values[f.name] = v
-    if tool.uses_alma and not tool.requires_production:
+    if tool.uses_alma and not tool.requires_production and args.environment:
         values[ENVIRONMENT_FIELD_NAME] = args.environment
     params, env, files, errors = check_form(tool, settings, user, values, files)
     if errors:

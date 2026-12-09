@@ -1,17 +1,19 @@
 # Staff guide
 
-Alma Tools runs Alma workflows from your browser. Choose a tool from the menu, fill in its form, and the page shows the result. Every use of a tool is a **run**. Runs are listed under **Recent runs** on the menu page, so you can leave a long run and come back to it later.
+Alma Tools runs Alma workflows from your browser. Choose a tool from the menu, fill in its form, and the page shows the result. Every use of a tool is a **run**. Runs are listed in the **Recent runs** menu at the top of every page (and on its **All recent runs** page), so you can leave a long run and come back to it later. The **API keys** page shows whether Alma Tools can reach Alma Sandbox and Production.
 
 ## Sandbox and Production
 
 Each tool that talks to Alma asks which **Alma environment** to use:
 
-- **Sandbox** is the default, and everyone can use it. Try new tools and new kinds of records there first.
-- **Production** is only offered to people the administrator has listed. If you need it, ask.
+- **Sandbox** is the default when both are set up. Try new tools and new kinds of records there first.
+- **Production** is the live catalogue. Only use it once you've tried the same thing in the Sandbox.
 
-The run page always shows which environment a run used, and the top bar turns red for Production.
+Only the environments the administrator has set up an API key for are offered. If there is only one, it's chosen for you, and the coloured stripe described below shows which it is.
 
-Alma Tools asks Alma which environment each API key really belongs to. If a key was set up in the wrong place, for example a Production key on the Sandbox line, runs stop before anything is read or changed, and the menu page shows a red ✗ next to that key. Tell the administrator. A successful check is reused for a day, but a key that changes is checked again on the next run. The menu's **Check the keys now** button checks straight away.
+A coloured stripe under the top bar always says which data you are looking at or about to change: yellow **SANDBOX** (test data) or red **PRODUCTION** (the live catalogue). On a tool's form it changes as soon as you choose the environment, and the top bar turns red for Production.
+
+Alma Tools asks Alma which environment each API key really belongs to. If a key was set up in the wrong place, for example a Production key on the Sandbox line, runs stop before anything is read or changed, and the **API keys** page shows a red ✗ next to that key. Tell the administrator. A successful check is reused for a day, but a key that changes is checked again on the next run. Its **Check the keys now** button checks straight away.
 
 ## Tools that change Alma
 
@@ -78,7 +80,7 @@ Spreadsheet headings: **MMS ID**, **New Frequency** (e.g. Monthly, Quarterly, Bi
 Splits a large bibliographic set into itemized sets of at most the size you choose, named "<name> Batch 1", "Batch 2"... Give the **set ID** from Alma's Manage Sets page (not an MMS ID). You see the sets that would be made before any are created. The API key needs the Configuration read/write permission for this.
 
 ### Copy Bib to Sandbox, Copy Authority to Sandbox, Copy Authority to Production *(can change Alma)*
-Only for people allowed to use Production. Copy Bib to Sandbox copies a Production bib record with its holdings, items and portfolios into the Sandbox (the Sandbox needs the same libraries and locations). The authority tools copy one authority record either way. The copies get new IDs. Copying into Production is refused if Production already has a record with that ID.
+Only available once a Production key is set up. Copy Bib to Sandbox copies a Production bib record with its holdings, items and portfolios into the Sandbox (the Sandbox needs the same libraries and locations). The authority tools copy one authority record either way. The copies get new IDs. Copying into Production is refused if Production already has a record with that ID.
 
 ### OCLC to Alma – Book and – Journal *(can change Alma)*
 Give an ISBN (Book) or ISSN (Journal). The tool checks whether Alma already has it, then picks the best English-language WorldCat record that really has that number in its 020/022: full-level records and records from major agencies (LC, LAC, NLM, BL) first. It shows the chosen record and the others it looked at. Once you confirm, it creates the record in Alma, with a holding if you give a library code, a location code and a shelving scheme. NLM options: NLM's field removals (including 856 and 776) and its move of subject headings to 950; NLM's local fields. Needs an OCLC WorldCat Metadata API key; the page says so if there isn't one yet.

@@ -3,10 +3,14 @@
 Rewrite of "Alma Automation/URL Redirect/url_redirect_github.py". Differences:
   - Redirects are followed one hop at a time, and every hop must be a public http(s)
     address. The server runs this for anyone who uploads a spreadsheet, so it must
-    not be usable to reach machines on the library's internal network.
+    not be usable to reach machines on the library's internal network. The connection
+    goes to the exact address that was checked, so a host can't pass the check and
+    then answer with an internal address when the connection is made (DNS rebinding).
   - Only the response headers are read (stream=True), not whole videos or pages.
-  - The Alma API key added to Alma API URLs is removed again before a URL is written
-    to the spreadsheet; the original could write the key into the output.
+  - The Alma API key is only added to https:// URLs on Ex Libris's own API hosts (the
+    original added it to http:// URLs too, sending it unencrypted), and is removed again
+    before a URL is written to the spreadsheet; the original could write the key into
+    the output.
   - A failed lookup is written as "no redirect (error: ...)" instead of a bare
     "no redirect", so it can be told apart from a URL that really doesn't redirect.
 """
@@ -15,10 +19,12 @@ import ipaddress
 import re
 import socket
 import time
+from contextlib import contextmanager
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 import openpyxl
 import requests
+import urllib3.util.connection
 from openpyxl.cell.cell import MergedCell
 
 from ..registry import Context, Field, Result, Tool, ToolError
@@ -43,9 +49,15 @@ def convert_url_value(raw) -> str:
     return MANUAL
 
 
+ALMA_API_DOMAIN = "hosted.exlibrisgroup.com"
+
+
 def is_alma_api_url(url: str) -> bool:
+    """An https:// Alma API address on Ex Libris's own hosts: the only URLs that get the API key."""
     p = urlparse(url)
-    return p.scheme in ("http", "https") and p.netloc.endswith("hosted.exlibrisgroup.com") and "/almaws/" in p.path
+    host = (p.hostname or "").lower()
+    return (p.scheme == "https" and (host == ALMA_API_DOMAIN or host.endswith("." + ALMA_API_DOMAIN))
+            and "/almaws/" in p.path)
 
 
 def _set_query(url: str, key: str, value: str | None) -> str:
@@ -68,8 +80,8 @@ def resolve(host: str) -> list[str]:
     return [info[4][0] for info in socket.getaddrinfo(host, None)]
 
 
-def check_public(url: str, resolver=None) -> None:
-    """Raise ValueError unless url is http(s) to a host whose every address is public."""
+def check_public(url: str, resolver=None) -> list[str]:
+    """The host's addresses, or ValueError unless url is http(s) to a host whose every address is public."""
     p = urlparse(url)
     if p.scheme not in ("http", "https") or not p.hostname:
         raise ValueError("not an http(s) URL")
@@ -80,15 +92,53 @@ def check_public(url: str, resolver=None) -> None:
     for a in addresses:
         if not ipaddress.ip_address(a.split("%")[0]).is_global:
             raise ValueError("points to a private or local address")
+    if not addresses:
+        raise ValueError("host not found")
+    return addresses
+
+
+# Host -> the addresses check_public approved. While following redirects, connections to
+# that host go only to those addresses (the certificate is still checked against the name).
+_PINNED: dict[str, list[str]] = {}
+_create_connection = urllib3.util.connection.create_connection
+
+
+def _pinned_create_connection(address, *args, **kwargs):
+    host, port = address
+    addresses = _PINNED.get(host)
+    if addresses is None:
+        return _create_connection(address, *args, **kwargs)
+    error = None
+    for a in addresses:
+        try:
+            return _create_connection((a, port), *args, **kwargs)
+        except OSError as e:
+            error = e
+    raise error
+
+
+@contextmanager
+def _pinning():
+    urllib3.util.connection.create_connection = _pinned_create_connection
+    try:
+        yield
+    finally:
+        urllib3.util.connection.create_connection = _create_connection
+        _PINNED.clear()
 
 
 def follow_redirects(url: str, session: requests.Session, api_key: str | None = None,
                      timeout: float = TIMEOUT, resolver=None) -> str:
     """Where url finally leads, "no redirect" if it doesn't redirect, or "no redirect (error: ...)"."""
+    with _pinning():
+        return _follow(url, session, api_key, timeout, resolver)
+
+
+def _follow(url, session, api_key, timeout, resolver) -> str:
     current = url
     try:
         for _ in range(MAX_HOPS + 1):
-            check_public(current, resolver)
+            _PINNED[urlparse(current).hostname] = check_public(current, resolver)
             resp = session.get(with_alma_api_key(current, api_key), timeout=timeout,
                                allow_redirects=False, stream=True)
             resp.close()

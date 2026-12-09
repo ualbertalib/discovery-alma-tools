@@ -13,7 +13,7 @@
 require __DIR__ . '/lib.php';
 $user = start();
 $name = (string)($_GET['id'] ?? '');
-$dir = run_dir($name);
+$dir = run_dir_for($name, $user);   // 404 for Production runs unless allowed
 $info = read_json("$dir/run.json");
 $tool = find_tool($user, (string)($info['tool'] ?? ''));
 
@@ -33,10 +33,10 @@ $busy = (bool)array_filter($steps, fn($s) => in_progress($s['state']));
 $actionTaken = (bool)array_filter(array_slice($steps, 1), fn($s) => $s['state'] !== 'none');
 
 page_start(($tool['name'] ?? 'Run') . ' run', $user, $busy ? '<meta http-equiv="refresh" content="2">' : '',
-    (string)($info['environment'] ?? ''));
+    run_env($tool, $info));
 $envLabel = ucfirst((string)($info['environment'] ?? ''));
 ?>
-<p><a href="index.php">← All tools</a><?php if ($tool): ?> · <a href="tool.php?t=<?= h(rawurlencode($tool['slug'])) ?>">Run <?= h($tool['name']) ?> again</a><?php endif; ?></p>
+<p><a href="runs.php">← Recent runs</a><?php if ($tool): ?> · <a href="tool.php?t=<?= h(rawurlencode($tool['slug'])) ?>">Run <?= h($tool['name']) ?> again</a><?php endif; ?></p>
 <h1><?= h($tool['name'] ?? $info['tool'] ?? 'Run') ?></h1>
 <p class="muted">Started <?= h(when((int)($info['created'] ?? 0))) ?> by <?= h($info['user'] ?? '') ?>
 <?php if ($envLabel !== ''): ?> · Alma <strong<?= $envLabel === 'Production' ? ' class="bad-text"' : '' ?>><?= h($envLabel) ?></strong><?php endif; ?></p>

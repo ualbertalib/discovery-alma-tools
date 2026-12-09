@@ -21,17 +21,19 @@ from helpers import BASE, FIXTURE, MMS, bib_for, mock_conf, new_run, run
 # ---------------------------------------------------------------- describe and form checks
 
 
-def test_describe_offers_production_only_to_listed_users(capsys):
+def test_describe_offers_production_only_with_a_production_key(capsys, monkeypatch):
     main(["describe", "--user", "alice"])
-    assert json.loads(capsys.readouterr().out)["environments"] == ["sandbox"]
-    main(["describe", "--user", "produser"])
     data = json.loads(capsys.readouterr().out)
     assert data["environments"] == ["sandbox", "production"]
     env_field = [f for f in data["tools"][0]["fields"] if f["name"] == "environment"][0]
     assert [c[0] for c in env_field["choices"]] == ["sandbox", "production"]
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
+    main(["describe", "--user", "alice"])
+    assert json.loads(capsys.readouterr().out)["environments"] == ["sandbox"]
 
 
-def test_new_rejects_bad_input_and_production_for_others(capsys):
+def test_new_rejects_bad_input_and_production_without_a_key(capsys, monkeypatch):
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
     code = main(["new", "basic_connection", "--user", "alice", "--set", "mms_id=nope",
                  "--set", "environment=production", "--set", "sneaky=1"])
     assert code == EXIT_INPUT
@@ -42,10 +44,12 @@ def test_new_rejects_bad_input_and_production_for_others(capsys):
 def test_production_checked_again_when_running(capsys, monkeypatch):
     name = new_run(capsys, "basic_connection", "--user", "produser", "--set", f"mms_id={MMS}",
                    "--set", "environment=production")
-    # Someone else (not on the production list) can't run it.
-    assert run(name, user="alice") == EXIT_INPUT
-    # Removed from the list after creating it: refused too.
-    monkeypatch.setenv("ALMA_PRODUCTION_USERS", "")
+    # Production key removed after creating it: refused.
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
+    assert run(name, user="produser") == EXIT_INPUT
+    # Taken off the user list after creating it: refused too.
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
+    monkeypatch.setenv("ALMA_USERS", "alice")
     assert run(name, user="produser") == EXIT_INPUT
 
 
@@ -264,5 +268,100 @@ def test_check_keys_command_and_menu_cache(capsys):
     main(["describe", "--user", "produser"])
     checks = json.loads(capsys.readouterr().out)["key_checks"]
     assert checks["sandbox"]["ok"] and not checks["production"]["ok"]
-    main(["describe", "--user", "alice"])
-    assert set(json.loads(capsys.readouterr().out)["key_checks"]) == {"sandbox"}   # others don't see Production
+    main(["describe", "--user", "mallory"])
+    assert json.loads(capsys.readouterr().out)["key_checks"] == {}                 # unlisted people see nothing
+
+
+@pytest.mark.parametrize("url, gets_key", [
+    (f"{BASE}/bibs/1", True),
+    ("http://api-na.hosted.exlibrisgroup.com/almaws/v1/bibs/1", False),      # never unencrypted
+    ("https://evilhosted.exlibrisgroup.com/almaws/v1/bibs/1", False),         # not an Ex Libris host
+    ("https://api-na.hosted.exlibrisgroup.com.evil.example/almaws/v1/", False),
+    ("https://hosted.exlibrisgroup.com@evil.example/almaws/v1/", False),
+])
+def test_alma_key_only_for_https_ex_libris_hosts(url, gets_key):
+    assert ("apikey=k" in ur.with_alma_api_key(url, "k")) == gets_key
+
+
+def test_connections_go_to_the_checked_address(monkeypatch):
+    """DNS rebinding: the request must connect to the address check_public approved,
+    not to whatever the host's DNS answers a moment later."""
+    connected = []
+
+    def fake_connect(address, *args, **kwargs):
+        connected.append(address)
+        raise OSError("not really connecting")
+
+    monkeypatch.setattr(ur, "_create_connection", fake_connect)
+    result = ur.follow_redirects("http://v.example/watch=1", requests.Session(), resolver=public, timeout=2)
+    assert result.startswith("no redirect (error:")
+    assert connected and all(host == "93.184.216.34" for host, port in connected)
+    import urllib3.util.connection
+    assert urllib3.util.connection.create_connection is not ur._pinned_create_connection   # put back
+    assert not ur._PINNED                                                                  # cleared
+
+
+# ---------------------------------------------------------------- who may use Alma Tools
+
+
+def test_unlisted_user_gets_nothing(capsys, settings):
+    from alma_tools.__main__ import describe
+    m = describe(settings, "mallory")
+    assert m["allowed"] is False and m["tools"] == [] and m["environments"] == []
+    assert describe(settings, "alice")["allowed"] and describe(settings, "produser")["allowed"]
+
+
+def test_unlisted_user_cannot_make_or_run_a_run(capsys):
+    assert main(["new", "basic_connection", "--user", "mallory", "--set", f"mms_id={MMS}"]) == EXIT_INPUT
+    assert "not on the list" in capsys.readouterr().out
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name, user="mallory") == EXIT_INPUT
+    assert "not on the list" in capsys.readouterr().err
+
+
+def test_empty_user_list_lets_nobody_in(monkeypatch):
+    from alma_tools.config import load_settings
+    monkeypatch.setenv("ALMA_USERS", "")
+    s = load_settings()
+    assert not s.allowed("alice") and not s.allowed("")
+    assert not s.allowed("produser")
+
+
+def test_names_ending_in_a_newline_are_refused():
+    from alma_tools.runs import RUN_NAME_RE, STEP_RE
+    assert STEP_RE.match("apply") and not STEP_RE.match("apply\n")
+    assert RUN_NAME_RE.match("20261208-141500-bib_validator-a1b2c3")
+    assert not RUN_NAME_RE.match("20261208-141500-bib_validator-a1b2c3\n")
+
+
+# ---------------------------------------------------------------- which environments are offered
+
+
+def _env_field(capsys, user="alice"):
+    main(["describe", "--user", user])
+    data = json.loads(capsys.readouterr().out)
+    tool = [t for t in data["tools"] if t["slug"] == "basic_connection"][0]
+    field = [f for f in tool["fields"] if f["name"] == "environment"][0]
+    return data, field
+
+
+def test_only_environments_with_a_key_are_offered(capsys, monkeypatch):
+    data, field = _env_field(capsys)
+    assert [c[0] for c in field["choices"]] == ["sandbox", "production"] and field["default"] == "sandbox"
+
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")                     # Production key only
+    data, field = _env_field(capsys)
+    assert data["environments"] == ["production"]
+    assert [c[0] for c in field["choices"]] == ["production"] and field["default"] == "production"
+    assert "copy_bib_to_sandbox" not in [t["slug"] for t in data["tools"]]     # copy tools need both keys
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")   # no choice sent
+    assert open_run(load_settings(), name).info["environment"] == "production"
+    assert main(["new", "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}",
+                 "--set", "environment=sandbox"]) == EXIT_INPUT
+
+
+def test_no_keys_means_a_clear_message(capsys, monkeypatch):
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
+    assert main(["new", "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}"]) == EXIT_INPUT
+    assert "No Alma API key is set up" in json.loads(capsys.readouterr().out)["errors"]["_"]

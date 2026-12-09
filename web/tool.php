@@ -89,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-page_start($tool['name'], $user);
+page_start($tool['name'], $user, '', tool_env($tool));
 ?>
 <p><a href="index.php">← All tools</a></p>
 <h1><?= h($tool['name']) ?></h1>
