@@ -15,6 +15,16 @@ A coloured stripe under the top bar always says which data you are looking at or
 
 Alma Tools asks Alma which environment each API key really belongs to. If a key was set up in the wrong place, for example a Production key on the Sandbox line, runs stop before anything is read or changed, and the **API keys** page shows a red ✗ next to that key. Tell the administrator. A successful check is reused for a day, but a key that changes is checked again on the next run. Its **Check the keys now** button checks straight away.
 
+## Who can use Alma Tools
+
+The **Users** page lists everyone who can use Alma Tools, at one of three levels:
+
+- **Users** can use every tool.
+- **Admins** can also add people, make them admins, make admins back into users, and remove people.
+- **Owners** are set by the server administrator. They can do everything an admin can, and can't be changed on the page.
+
+Nobody can change their own access. Every change is recorded with who made it. To give a colleague access, ask any admin; type their campus username exactly as sign-in shows it (for example their CCID).
+
 ## Tools that change Alma
 
 Tools marked **can change Alma** never save straight away:

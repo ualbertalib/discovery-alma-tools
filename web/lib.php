@@ -67,7 +67,7 @@ function h($s): string
 
 /**
  * Set up the request: time zone, session, form token and the signed-in user.
- * Stops with 403 if nobody is signed in or the user isn't listed in ALMA_USERS (.env; Python
+ * Stops with 403 if nobody is signed in or the user isn't an owner (ALMA_OWNERS) or on the Users page (Python
  * decides, see Settings.allowed). Every page calls this first.
  *
  * @return string The signed-in username.
@@ -86,7 +86,7 @@ function start(): string
     }
     if ($user === '' || !manifest($user)['allowed']) {
         http_response_code(403);
-        exit('Not signed in, or not on the list of Alma Tools users. Ask the administrator to add you.');
+        exit('Not signed in, or not on the list of Alma Tools users. Ask an Alma Tools admin to add you.');
     }
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
@@ -473,6 +473,7 @@ function page_start(string $title, string $user, string $head = '', string $env 
       </ul>
     </details>
     <a class="navlink" href="keys.php">API keys</a>
+    <a class="navlink" href="users.php">Users</a>
     <details class="menu"><summary>Help</summary>
       <ul>
 <?php foreach (DOCS as $doc => [$label]): ?>        <li><a href="help.php?doc=<?= h($doc) ?>"><?= h($label) ?></a></li>

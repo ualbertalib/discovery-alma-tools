@@ -49,7 +49,7 @@ def test_production_checked_again_when_running(capsys, monkeypatch):
     assert run(name, user="produser") == EXIT_INPUT
     # Taken off the user list after creating it: refused too.
     monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
-    monkeypatch.setenv("ALMA_USERS", "alice")
+    monkeypatch.setenv("ALMA_OWNERS", "alice")
     assert run(name, user="produser") == EXIT_INPUT
 
 
@@ -321,7 +321,7 @@ def test_unlisted_user_cannot_make_or_run_a_run(capsys):
 
 def test_empty_user_list_lets_nobody_in(monkeypatch):
     from alma_tools.config import load_settings
-    monkeypatch.setenv("ALMA_USERS", "")
+    monkeypatch.setenv("ALMA_OWNERS", "")
     s = load_settings()
     assert not s.allowed("alice") and not s.allowed("")
     assert not s.allowed("produser")

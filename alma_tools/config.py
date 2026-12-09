@@ -6,9 +6,10 @@ anything. Only this Python package reads the API keys; the PHP pages never do.
     ALMA_REGION            na, eu, ap, ca or cn (default na)
     ALMA_SANDBOX_KEY       API key for the Alma sandbox
     ALMA_PRODUCTION_KEY    API key for Alma production
-    ALMA_USERS             comma-separated usernames allowed to use Alma Tools. Empty = nobody: the
-                           server must list its staff. Everyone listed may use every environment
-                           that has a key: only the environments whose key is set are offered
+    ALMA_OWNERS            comma-separated usernames of the owners: they can always use Alma Tools
+                           and manage its users. Everyone else is added on the Users page (users.py).
+                           Nobody listed and nobody added = nobody gets in. Everyone who may use
+                           Alma Tools may use every environment that has a key
     ALMA_RUNS_DIR          where run folders go (default <project>/runs)
     ALMA_SRU_URL_SANDBOX   SRU address for the sandbox (default: worked out from the key check)
     ALMA_SRU_URL_PRODUCTION  the same for production
@@ -53,7 +54,7 @@ def read_env_file(path: Path) -> dict[str, str]:
 class Settings:
     region: str = "na"
     keys: dict[str, str] = field(default_factory=dict)        # environment -> API key ("" if not set)
-    users: frozenset[str] = frozenset()
+    owners: frozenset[str] = frozenset()
     runs_dir: Path = PROJECT_DIR / "runs"
     api_base_override: str = ""
     key_check_hours: float = 24
@@ -73,8 +74,9 @@ class Settings:
         return self.api_base_override or f"https://api-{self.region}.hosted.exlibrisgroup.com/almaws/v1"
 
     def allowed(self, user: str) -> bool:
-        """May this person use Alma Tools at all? Only listed people: an empty list lets nobody in."""
-        return bool(user) and user in self.users
+        """May this person use Alma Tools at all? Owners (.env) and the people on the Users page."""
+        from .users import role
+        return role(self, user) is not None
 
     def environments_for(self, user: str) -> list[str]:
         """The environments this user may choose: none if not listed; otherwise every environment
@@ -110,14 +112,14 @@ def load_settings(env_file: Path | None = None) -> Settings:
         raise ConfigError("OCLC_REQUEST_DELAY must be a number of seconds, e.g. 0.5.") from None
 
     def user_list(name: str) -> frozenset[str]:
-        return frozenset(u.strip() for u in values.get(name, "").split(",") if u.strip())
+        return frozenset(u.strip().lower() for u in values.get(name, "").split(",") if u.strip())
 
     runs_dir = Path(values.get("ALMA_RUNS_DIR") or PROJECT_DIR / "runs")
     return Settings(
         region=region,
         keys={"sandbox": values.get("ALMA_SANDBOX_KEY", "").strip(),
               "production": values.get("ALMA_PRODUCTION_KEY", "").strip()},
-        users=user_list("ALMA_USERS"),
+        owners=user_list("ALMA_OWNERS"),
         runs_dir=runs_dir,
         api_base_override=values.get("ALMA_API_BASE", "").rstrip("/"),
         key_check_hours=max(key_check_hours, 0),

@@ -4,7 +4,7 @@
  *
  * The Alma settings and API keys are in the project's .env file, which only the
  * Python package reads; these pages never see the keys. Who may choose Production
- * is also set there (ALMA_USERS), so Python can check it itself.
+ * is also set there (ALMA_OWNERS) and on the Users page, and Python checks it itself.
  * Read a setting with cfg('name') (lib.php). See docs/server-installation.md.
  *
  * @package AlmaTools
@@ -29,7 +29,7 @@ return [
     // Only for testing on your own computer with `php -S` (no SSO there). Ignored under Apache.
     'dev_user' => getenv('ALMA_DEV_USER') ?: '',
 
-    // Who may use the tools is set in .env (ALMA_USERS), so the Python part can enforce it too.
+    // Who may use the tools: owners in .env (ALMA_OWNERS), everyone else on the Users page (users.php).
 
     // Largest file accepted for uploads. PHP's upload_max_filesize and post_max_size must be at least this.
     'max_upload_mb' => 10,
