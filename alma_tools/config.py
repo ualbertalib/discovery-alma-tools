@@ -8,7 +8,7 @@ anything. Only this Python package reads the API keys; the PHP pages never do.
     ALMA_PRODUCTION_KEY    API key for Alma production
     ALMA_USERS             comma-separated usernames allowed to use Alma Tools. Empty = nobody: the
                            server must list its staff. Everyone listed may use every environment
-                           that has a key (Production is only offered when ALMA_PRODUCTION_KEY is set)
+                           that has a key: only the environments whose key is set are offered
     ALMA_RUNS_DIR          where run folders go (default <project>/runs)
     ALMA_SRU_URL_SANDBOX   SRU address for the sandbox (default: worked out from the key check)
     ALMA_SRU_URL_PRODUCTION  the same for production
@@ -77,11 +77,11 @@ class Settings:
         return bool(user) and user in self.users
 
     def environments_for(self, user: str) -> list[str]:
-        """The environments this user may choose: none if not listed; otherwise the Sandbox, and
-        Production when a Production key is set. (A missing Sandbox key is reported when a tool runs.)"""
+        """The environments this user may choose: none if not listed; otherwise every environment
+        whose key is set, Sandbox first. The first one is the default."""
         if not self.allowed(user):
             return []
-        return ["sandbox"] + (["production"] if self.keys.get("production") else [])
+        return [e for e in ENVIRONMENTS if self.keys.get(e)]
 
     def api_key(self, environment: str) -> str:
         key = self.keys.get(environment, "")
@@ -115,7 +115,8 @@ def load_settings(env_file: Path | None = None) -> Settings:
     runs_dir = Path(values.get("ALMA_RUNS_DIR") or PROJECT_DIR / "runs")
     return Settings(
         region=region,
-        keys={"sandbox": values.get("ALMA_SANDBOX_KEY", ""), "production": values.get("ALMA_PRODUCTION_KEY", "")},
+        keys={"sandbox": values.get("ALMA_SANDBOX_KEY", "").strip(),
+              "production": values.get("ALMA_PRODUCTION_KEY", "").strip()},
         users=user_list("ALMA_USERS"),
         runs_dir=runs_dir,
         api_base_override=values.get("ALMA_API_BASE", "").rstrip("/"),

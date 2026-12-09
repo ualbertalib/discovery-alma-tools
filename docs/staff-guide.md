@@ -6,8 +6,10 @@ Alma Tools runs Alma workflows from your browser. Choose a tool from the menu, f
 
 Each tool that talks to Alma asks which **Alma environment** to use:
 
-- **Sandbox** is the default, and everyone can use it. Try new tools and new kinds of records there first.
-- **Production** is the live catalogue. It's offered once the administrator has set up a Production key. Only use it once you've tried the same thing in the Sandbox.
+- **Sandbox** is the default when both are set up. Try new tools and new kinds of records there first.
+- **Production** is the live catalogue. Only use it once you've tried the same thing in the Sandbox.
+
+Only the environments the administrator has set up an API key for are offered. If there is only one, it's chosen for you, and the coloured stripe described below shows which it is.
 
 A coloured stripe under the top bar always says which data you are looking at or about to change: yellow **SANDBOX** (test data) or red **PRODUCTION** (the live catalogue). On a tool's form it changes as soon as you choose the environment, and the top bar turns red for Production.
 

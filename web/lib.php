@@ -556,8 +556,8 @@ function tool_env(array $tool): string
         return 'copy:' . $tool['copies'][0] . ':' . $tool['copies'][1];
     }
     foreach ($tool['fields'] as $f) {
-        if ($f['name'] === 'environment') {
-            return count($f['choices']) > 1 ? 'choose' : 'sandbox';
+        if ($f['name'] === 'environment') {   // one choice: that environment; several: the one chosen
+            return count($f['choices']) > 1 ? 'choose' : (string)($f['choices'][0][0] ?? '');
         }
     }
     return '';

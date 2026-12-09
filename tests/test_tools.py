@@ -332,3 +332,36 @@ def test_names_ending_in_a_newline_are_refused():
     assert STEP_RE.match("apply") and not STEP_RE.match("apply\n")
     assert RUN_NAME_RE.match("20261208-141500-bib_validator-a1b2c3")
     assert not RUN_NAME_RE.match("20261208-141500-bib_validator-a1b2c3\n")
+
+
+# ---------------------------------------------------------------- which environments are offered
+
+
+def _env_field(capsys, user="alice"):
+    main(["describe", "--user", user])
+    data = json.loads(capsys.readouterr().out)
+    tool = [t for t in data["tools"] if t["slug"] == "basic_connection"][0]
+    field = [f for f in tool["fields"] if f["name"] == "environment"][0]
+    return data, field
+
+
+def test_only_environments_with_a_key_are_offered(capsys, monkeypatch):
+    data, field = _env_field(capsys)
+    assert [c[0] for c in field["choices"]] == ["sandbox", "production"] and field["default"] == "sandbox"
+
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")                     # Production key only
+    data, field = _env_field(capsys)
+    assert data["environments"] == ["production"]
+    assert [c[0] for c in field["choices"]] == ["production"] and field["default"] == "production"
+    assert "copy_bib_to_sandbox" not in [t["slug"] for t in data["tools"]]     # copy tools need both keys
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")   # no choice sent
+    assert open_run(load_settings(), name).info["environment"] == "production"
+    assert main(["new", "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}",
+                 "--set", "environment=sandbox"]) == EXIT_INPUT
+
+
+def test_no_keys_means_a_clear_message(capsys, monkeypatch):
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
+    assert main(["new", "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}"]) == EXIT_INPUT
+    assert "No Alma API key is set up" in json.loads(capsys.readouterr().out)["errors"]["_"]

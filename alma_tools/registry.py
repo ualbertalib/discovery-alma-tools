@@ -184,7 +184,7 @@ class Tool:
     fields: tuple[Field, ...] = ()
     uses_alma = True     # adds the Sandbox/Production choice
     uses_oclc = False    # needs OCLC_CLIENT_ID / OCLC_CLIENT_SECRET
-    requires_production = False   # offered only when a Production key is set (tools that read or write Production),
+    requires_production = False   # offered only when both keys are set (tools that read one environment and write the other),
                                   # and no environment choice: the tool decides which environments it uses
     writes_to_alma = False
     actions: tuple[str, ...] = ()     # method names that can be offered as buttons after the run
@@ -195,10 +195,11 @@ class Tool:
     def manifest(self, environments: list[str]) -> dict:
         fields = [f.manifest() for f in self.fields]
         if self.uses_alma and not self.requires_production:
-            fields.append(Field(ENVIRONMENT_FIELD_NAME, "Alma environment", "select", default="sandbox",
+            fields.append(Field(ENVIRONMENT_FIELD_NAME, "Alma environment", "select",
+                                default=environments[0] if environments else "",
                                 choices=tuple((e, ENVIRONMENT_LABELS[e]) for e in environments),
-                                help="Sandbox is the default. Production is only offered to people "
-                                     "listed by the administrator.").manifest())
+                                help="Only environments with an API key are offered; Sandbox comes first "
+                                     "when both are set up.").manifest())
         return {"slug": self.slug, "name": self.name, "category": self.category, "summary": self.summary,
                 "description": self.description, "writes_to_alma": self.writes_to_alma,
                 "requires_production": self.requires_production, "uses_oclc": self.uses_oclc, "fields": fields,
