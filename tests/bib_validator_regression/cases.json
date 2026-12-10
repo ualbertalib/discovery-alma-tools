@@ -69,11 +69,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Abstracts found, but 'a' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Abstracts found, but 'a' is missing in 008 bytes 24-27."
@@ -84,11 +84,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Bibliography found, but 'b' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Bibliography found, but 'b' is missing in 008 bytes 24-27."
@@ -99,11 +99,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Encyclopedia found, but 'e' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Encyclopedia found, but 'e' is missing in 008 bytes 24-27."
@@ -114,11 +114,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27."
@@ -129,11 +129,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27."
@@ -144,11 +144,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Patent found, but 'j' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Patent found, but 'j' is missing in 008 bytes 24-27."
@@ -159,11 +159,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Programmed Instruction found, but 'p' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Programmed Instruction found, but 'p' is missing in 008 bytes 24-27."
@@ -174,11 +174,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Directory found, but 'r' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Directory found, but 'r' is missing in 008 bytes 24-27."
@@ -189,11 +189,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Legal Case, but 'v' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Legal Case, but 'v' is missing in 008 bytes 24-27."
@@ -204,11 +204,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Legislation, but 'l' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Legislation, but 'l' is missing in 008 bytes 24-27."
@@ -219,11 +219,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Statistics, but 's' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Statistics, but 's' is missing in 008 bytes 24-27."
@@ -234,11 +234,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Technical Report, but 't' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Technical Report, but 't' is missing in 008 bytes 24-27."
@@ -250,11 +250,11 @@
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Graphic Novel exists and 336 $a still image not present.",
             "CATALOGER: 655 $a Graphic Novel, but '6' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Graphic Novel exists and 336 $a still image not present.",
@@ -266,11 +266,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Catalog (or specific Catalog PT) found, but 'c' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Catalog (or specific Catalog PT) found, but 'c' is missing in 008 bytes 24-27."
@@ -281,11 +281,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Dictionary (or specific Dictionary PT) found, but 'd' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Dictionary (or specific Dictionary PT) found, but 'd' is missing in 008 bytes 24-27."
@@ -296,11 +296,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Festschrift found, but '1' is missing in 008 byte 30.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Festschrift found, but '1' is missing in 008 byte 30."
@@ -311,11 +311,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a 'Congress' or 'Conference Proceedings' is present, but 008/29 is not '1'.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a 'Congress' or 'Conference Proceedings' is present, but 008/29 is not '1'."
@@ -326,11 +326,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a 'Autobiography' is present, but 008/34 is not 'a'.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a 'Autobiography' is present, but 008/34 is not 'a'."
@@ -341,11 +341,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'."
@@ -565,12 +565,12 @@
         "errors_before_correction": [
             "008/24-27 contains ‘n’ and ‘b’.",
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2.",
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable).",
             "‘n’ is present in 008/24-27 and ‘b’ is also present"
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "008/24-27 contains ‘n’ and ‘b’.",
@@ -608,11 +608,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "504$a contains ‘Includes’ and ‘bibliograh*’, 008/24-27 does not contain ‘b’ or ‘n’.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "504$a contains ‘Includes’ and ‘bibliograh*’, 008/24-27 does not contain ‘b’ or ‘n’."
@@ -969,11 +969,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Portrait exists and 336 $a still image not present.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Portrait exists and 336 $a still image not present."
@@ -1014,12 +1014,12 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Index found, but 'i' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": []
     },
@@ -1028,11 +1028,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a Handbook found, but 'f' is missing in 008 bytes 24-27."
@@ -1043,11 +1043,11 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'."
@@ -1058,12 +1058,12 @@
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
             "CATALOGER: 655 $a 'Biography' is present, but 008/34 is not 'b' or 'c'.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": []
     },
@@ -1462,12 +1462,12 @@
         "input": "I0011_01.xml",
         "errors_before_correction": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2.",
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable).",
             "INDEXCAT: 655 'Academic Dissertation' present but 008/24 is not 'm'"
         ],
         "errors_not_solved": [
             "040 missing subfield(s): $b.",
-            "CATALOGER: Field 655 indicators should be blank and 2."
+            "CATALOGER: Field 655 indicators should be blank and 7 with a $2 (blank and 2 is also acceptable)."
         ],
         "errors_solved": [
             "INDEXCAT: 655 'Academic Dissertation' present but 008/24 is not 'm'"

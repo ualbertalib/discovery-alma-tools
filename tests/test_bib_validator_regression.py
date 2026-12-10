@@ -41,3 +41,28 @@ def test_case(name):
 
     left = set(messages(remaining))
     assert [m for m in messages(found) if m not in left] == messages(case["errors_solved"])
+
+
+def _with_655(ind1, ind2, source=None):
+    sub2 = f'<subfield code="2">{source}</subfield>' if source else ""
+    return add_id_to_each_tag(
+        '<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 i 4500</leader>'
+        f'<datafield tag="655" ind1="{ind1}" ind2="{ind2}"><subfield code="a">Cookbooks</subfield>{sub2}</datafield>'
+        '</record>')
+
+
+@pytest.mark.parametrize("ind1, ind2, source, flagged", [
+    (" ", "7", "lcgft", False),   # UAL practice
+    (" ", "2", None, False),      # MeSH: acceptable, left alone
+    (" ", "7", None, True),       # _7 must name its vocabulary
+    (" ", "0", None, True),
+    (" ", "4", None, True),
+    ("1", "2", None, True),
+])
+def test_655_indicators_ual_rule(ind1, ind2, source, flagged):
+    xml = _with_655(ind1, ind2, source)
+    _, found = validate_marcxml_record(xml, "regular")
+    hits = [e for e in found if "Field 655 indicators" in str(e)]
+    assert bool(hits) == flagged
+    for error in hits:              # never rewritten automatically (e.g. LCGFT relabelled as MeSH)
+        assert route_marc_error(error, xml) == xml
