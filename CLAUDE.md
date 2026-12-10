@@ -16,7 +16,7 @@ The fork has two parts:
 The pattern is copied from the team's `~/dev/Alma/csu-textbook-adoptions`. The Python package does all the work, and thin PHP pages (Apache + campus SSO via `REMOTE_USER`) run it with `proc_open`. `docs/developer-guide.md` covers the architecture, local setup and how to add a tool. Read it before changing anything here.
 
 ```bash
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.lock -r requirements.txt   # tested versions + test tools
 .venv/bin/python -m pytest -q tests                      # all tests (incl. 120 Bib Validator regression cases)
 .venv/bin/python -m pytest -q tests -k <name>            # one test
 .venv/bin/python -m alma_tools                           # list tools; `<tool> --help` to run one from the terminal
@@ -32,6 +32,7 @@ Key points that span several files:
 - **Python enforces every permission itself.** PHP filtering is a convenience, not the safeguard. That covers who may use Alma Tools at all (owners in `ALMA_OWNERS`, everyone else in `runs/users.json` via the Users page and `alma_tools/users.py`; nobody listed = nobody gets in, because campus SSO lets every student in), who may manage users (owners and admins; nobody changes owners or themselves), Production only when `ALMA_PRODUCTION_KEY` is set, plus actions only by the run's creator, only if offered, and only once.
 - **Tools that write to Alma** set `writes_to_alma = True`. `run` only reads and shows the planned diff, then offers an action. The action re-fetches the record, refuses if it changed since the check, and logs an `alma_write` audit event.
 - **Key check:** `ctx.client()` (`registry.py`) refuses to hand out a client until Alma's `GET conf/general` reports an `environment_type` that matches the chosen environment (`keycheck.py`). Always get Alma clients through `ctx.client()`, never by building `AlmaClient` in a tool. A successful check is cached in `runs/key_check.json` for `ALMA_KEY_CHECK_HOURS` (default 24), keyed by a fingerprint of the key, so a changed key is re-checked at once. Keys therefore need Configuration read-only permission. `"sandbox"` is confirmed; `"production"` is assumed until a Production key is set up.
+- **Releases:** the server installs a git tag (`vX.Y.Z`) with `requirements.lock` (exact tested versions, like `composer.lock`; a test checks `.venv` matches it). Bump `__version__` in `alma_tools/__init__.py` and `CHANGELOG.md` together. Each PHP app on the shared host needs its own session cookie name (`session_name` in `web/config.php`).
 - Only Python reads `.env`. PHP passes `ALMA_RUNS_DIR` to Python so the two always agree on where runs live.
 - **Spreadsheet edit tools** subclass `batch.BatchTool` (`edit_row` changes records in place via `book.record(mms_id)` and `marcedit.py`); `batch.py` does plan → apply, the changed-since-plan check, audit and result sheets. Shared serials edits are in `serials.py`.
 - **Cross-environment tools** (`copy_records.py`) set `requires_production = True` and use `ctx.client("sandbox")` / `ctx.client("production")`; each key is checked separately.

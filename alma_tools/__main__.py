@@ -21,6 +21,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from . import __version__
 from .alma import AlmaError
 from .config import ENVIRONMENT_LABELS, ConfigError, Settings, load_settings
 from .keycheck import check_key, latest
@@ -149,6 +150,7 @@ def describe(settings: Settings, user: str) -> dict:
         CATEGORY_ORDER.index(t.category) if t.category in CATEGORY_ORDER else 99, t.name))
     from .users import role
     return {
+        "version": __version__,
         "allowed": allowed,
         "role": role(settings, user),
         "environments": environments,
@@ -250,6 +252,7 @@ def tool_parser(sub, tool: Tool) -> None:
 def main(argv=None) -> int:
     tools = all_tools()
     parser = argparse.ArgumentParser(prog="python -m alma_tools", description="Alma Tools")
+    parser.add_argument("--version", action="version", version=f"Alma Tools {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     p = sub.add_parser("describe", help="(web pages) the tools and their forms, as JSON")
