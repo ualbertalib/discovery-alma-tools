@@ -34,6 +34,11 @@ return [
     // Largest file accepted for uploads. PHP's upload_max_filesize and post_max_size must be at least this.
     'max_upload_mb' => 10,
 
+    // The session cookie's name. Every app on the same host needs its own (PHP's default is PHPSESSID),
+    // so one app's session can't be read or overwritten by another. The cookie is also limited to
+    // this app's URL folder.
+    'session_name' => 'almatools',
+
     // Time zone for the dates shown on the pages.
     'timezone' => 'America/Edmonton',
 

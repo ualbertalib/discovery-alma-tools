@@ -76,7 +76,11 @@ function start(): string
 {
     date_default_timezone_set(cfg('timezone'));
     $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-    session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'cookie_secure' => $https]);
+    // Its own cookie name, sent only to this app's folder (e.g. /alma-tools/): other apps on the same
+    // host use PHP's default PHPSESSID, and must not see or overwrite this app's session.
+    session_name(cfg('session_name'));
+    session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'cookie_secure' => $https,
+        'cookie_path' => app_path()]);
     if (empty($_SESSION['csrf'])) {
         $_SESSION['csrf'] = bin2hex(random_bytes(16));
     }
@@ -92,6 +96,13 @@ function start(): string
     header('X-Content-Type-Options: nosniff');
     header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
     return $user;
+}
+
+/** This app's URL folder with a trailing slash, e.g. "/alma-tools/" ("/" when served at the top). */
+function app_path(): string
+{
+    $dir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')));
+    return rtrim($dir, '/') . '/';
 }
 
 /** The hidden field carrying the session's form token. Put it in every POST form. */
@@ -178,6 +189,7 @@ function manifest(string $user): array
     if ($m === null) {
         [$code, $out, $err] = py(['describe', '--user', $user]);
         $m = $code === 0 ? json_decode($out, true) : null;
+        $GLOBALS['alma_tools_version'] = (string)($m['version'] ?? '');
         if (!is_array($m)) {
             http_response_code(500);
             exit('Alma Tools could not start its Python part. ' . h($err));
@@ -567,7 +579,12 @@ function tool_env(array $tool): string
 /** Print the end of a page. */
 function page_end(): void
 {
-    echo "</main>\n</body>\n</html>\n";
+    $version = (string)($GLOBALS['alma_tools_version'] ?? '');
+    echo "</main>\n";
+    if ($version !== '') {
+        echo '<footer class="muted" style="text-align:center;font-size:12px;padding:16px">Alma Tools ' . h($version) . "</footer>\n";
+    }
+    echo "</body>\n</html>\n";
 }
 
 /**

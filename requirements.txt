@@ -1,4 +1,6 @@
-# Alma Tools (alma_tools/ and web/). NLM's original scripts list their own needs in their folders.
+# Alma Tools (alma_tools/ and web/): the versions that are acceptable. NLM's original scripts list
+# their own needs in their folders. The server installs requirements.lock instead (the exact versions
+# tested); developers install this file, which also has the test tools.
 requests>=2.31
 openpyxl>=3.1
 # For the tests

@@ -365,3 +365,25 @@ def test_no_keys_means_a_clear_message(capsys, monkeypatch):
     monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
     assert main(["new", "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}"]) == EXIT_INPUT
     assert "No Alma API key is set up" in json.loads(capsys.readouterr().out)["errors"]["_"]
+
+
+# ---------------------------------------------------------------- release
+
+
+def test_installed_libraries_match_the_lock_file():
+    """Tests must run against the versions the server installs (requirements.lock). If this fails,
+    either reinstall from the lock file or, after upgrading on purpose, rebuild the lock file."""
+    from importlib.metadata import version
+    lock = Path(__file__).parent.parent / "requirements.lock"
+    pinned = dict(line.split("==") for line in lock.read_text().splitlines() if "==" in line and not line.startswith("#"))
+    assert {"requests", "openpyxl", "urllib3"} <= set(pinned)
+    assert {name: version(name) for name in pinned} == pinned
+
+
+def test_version_is_reported(capsys):
+    from alma_tools import __version__
+    with pytest.raises(SystemExit):
+        main(["--version"])
+    assert capsys.readouterr().out.strip() == f"Alma Tools {__version__}"
+    main(["describe", "--user", "alice"])
+    assert json.loads(capsys.readouterr().out)["version"] == __version__

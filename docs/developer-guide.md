@@ -26,11 +26,17 @@ Python checks every permission itself, so the PHP pages are never the only safeg
 
 **Catalog search (SRU):** Alma's REST API can't search by title or ISBN, so Unique Title Search and the OCLC tools' duplicate check use Alma's SRU service. Its address is built from the key check's answer: `<alma_url>view/sru/<institution code>` (`keycheck.sru_url`), unless `ALMA_SRU_URL_<ENVIRONMENT>` is set. SRU only works once an Alma administrator has added an SRU integration profile. UAL's Sandbox has SRU on (since 2026-12-08); Production answered HTTP 400 (not turned on) that day, so `sru.py` explains that in its error.
 
+## Releases and library versions
+
+`requirements.txt` says which library versions are acceptable; `requirements.lock` records the exact ones tested, like `composer.lock`. The server installs the lock file. A test fails if your `.venv` doesn't match it. To upgrade a library: install the newer version in `.venv`, run the tests, then rebuild `requirements.lock` as its header explains.
+
+To release: set `__version__` in `alma_tools/__init__.py`, add a `CHANGELOG.md` entry (say if `.env` needs a new setting), merge, then tag `main` (`git tag v0.1.0 && git push origin v0.1.0`) and make a GitHub Release from the tag with the changelog entry. The version is shown at the foot of every page and by `python -m alma_tools --version`.
+
 ## Working on your computer
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.lock -r requirements.txt   # tested versions + test tools
 .venv/bin/python -m pytest -q tests                 # all tests, including 120 Bib Validator regression cases
 .venv/bin/python -m pytest -q tests -k bib_validator_check_then_apply    # one test
 ```

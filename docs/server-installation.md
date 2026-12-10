@@ -14,8 +14,9 @@ Alma Tools is installed the same way as csu-textbook-adoptions: Apache serves th
 cd /opt
 git clone <repository> alma-tools
 cd alma-tools
+git checkout v0.1.0             # a release tag (see CHANGELOG.md), never an untagged branch
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.lock      # the exact library versions the release was tested with
 cp .env.example .env            # then fill in the Sandbox key and ALMA_OWNERS
 chgrp apache .env && chmod 640 .env
 mkdir -p runs && chgrp apache runs && chmod 2770 runs
@@ -25,7 +26,8 @@ Check that it runs as the web server user:
 
 ```bash
 sudo -u apache .venv/bin/python -m alma_tools
-sudo -u apache .venv/bin/python -m alma_tools basic_connection --mms-id <a sandbox MMS ID> --user test
+sudo -u apache .venv/bin/python -m alma_tools --version
+sudo -u apache .venv/bin/python -m alma_tools basic_connection --mms-id <a sandbox MMS ID> --user <an owner from ALMA_OWNERS>
 ```
 
 ## 2. Apache and sign-in
@@ -77,13 +79,19 @@ Some tools need more than that (`.env.example` lists them): **Batch Alma Sets** 
 
 ## Updating
 
+Install a new release by its tag. Read its entry in `CHANGELOG.md` first: it says if `.env` needs a new setting.
+
 ```bash
 cd /opt/alma-tools
-git pull
-.venv/bin/pip install -r requirements.txt      # if requirements.txt changed
+git fetch --tags
+git checkout v<new version>
+.venv/bin/pip install -r requirements.lock      # always: it may pin newer library versions
+sudo -u apache .venv/bin/python -m alma_tools --version
 ```
 
-`runs/`, `.env` and `runs/audit.log` are not touched by an update.
+To go back, check out the previous tag and install its `requirements.lock` the same way. `runs/` and `.env` are not touched by an update. The version is shown at the foot of every page.
+
+If other applications share the host name, each needs its own session cookie name: Alma Tools uses `almatools` (`session_name` in `web/config.php`), sent only to its own URL folder.
 
 ## Housekeeping
 

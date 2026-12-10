@@ -1,0 +1,15 @@
+# The exact versions Alma Tools was tested with: install these on the server.
+#     .venv/bin/pip install -r requirements.lock
+# Like composer.lock: requirements.txt says which versions are acceptable, this file records the
+# ones actually tested. To upgrade: install newer versions in .venv, run the tests, then rebuild
+# this file from a clean environment with only the libraries the server needs:
+#     python3 -m venv /tmp/lock && /tmp/lock/bin/pip install requests==X openpyxl==Y
+#     /tmp/lock/bin/pip freeze   (paste below, keeping this header)
+# urllib3 matters: URL Redirect's address pinning hooks into urllib3.util.connection.
+certifi==2026.11.20
+charset-normalizer==3.5.3
+et_xmlfile==2.0.0
+idna==3.21
+openpyxl==3.1.5
+requests==2.34.2
+urllib3==2.8.0
