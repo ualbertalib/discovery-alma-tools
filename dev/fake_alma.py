@@ -291,6 +291,9 @@ class Handler(BaseHTTPRequestHandler):
                 mms = new_id("9977")
                 root = ET.fromstring(body)
                 ET.SubElement(root, "mms_id").text = mms
+                f001 = root.find("record/controlfield[@tag='001']")      # Alma puts the MMS ID in the 001
+                if f001 is not None:
+                    f001.text = mms
                 d["bibs"][mms] = ET.tostring(root, encoding="unicode")
                 print(f"[{env}] created bib {mms}: {marc.first_subfield(marc.record_from_bib(body), '245', 'a')}", flush=True)
                 return self.send(200, d["bibs"][mms])

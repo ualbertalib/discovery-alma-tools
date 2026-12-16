@@ -9,7 +9,7 @@ browser ──> web/*.php (Apache + campus SSO) ──proc_open──> python -m
 ```
 
 - **`alma_tools/`** (Python) does all the work: forms are checked, Alma is called, and results are written here. It's the only part that reads `.env` (the API keys).
-- **`web/`** (PHP) only signs people in, shows forms, starts Python and shows what Python wrote. It's adapted from csu-textbook-adoptions, and Apache serves only this folder. Pages: `index.php` (tool menu), `tool.php` (a form), `run.php` (a run), `runs.php` (recent runs), `keys.php` (API key status), `help.php`, plus `action.php` and `download.php`. `page_start()` in `lib.php` prints the header menus and the SANDBOX/PRODUCTION banner (`env_banner()`); on a form with an environment choice, CSS (`:has()`) shows the banner for the option chosen.
+- **`web/`** (PHP) only signs people in, shows forms, starts Python and shows what Python wrote. It's adapted from csu-textbook-adoptions, and Apache serves only this folder. Pages: `index.php` (tool menu), `tool.php` (a form), `run.php` (a run), `runs.php` (recent runs), `rules.php` (the Rules page), `users.php`, `keys.php` (API key status), `help.php`, plus `action.php` and `download.php`. `page_start()` in `lib.php` prints the header menus and the SANDBOX/PRODUCTION banner (`env_banner()`); on a form with an environment choice, CSS (`:has()`) shows the banner for the option chosen.
 - **`runs/`** holds one folder per run, plus `audit.log`. It's outside `web/`, and git ignores it. See the docstring at the top of `alma_tools/runs.py` for its layout.
 - NLM's original scripts in the other folders are left untouched, as a reference and so that NLM's updates can still be merged. New work goes in `alma_tools/` and `web/`.
 
@@ -25,6 +25,10 @@ Python checks every permission itself, so the PHP pages are never the only safeg
 **Key check:** `ctx.client()` doesn't return a client until Alma confirms that the key belongs to the chosen environment (`alma_tools/keycheck.py`, using `environment_type` from `GET conf/general`). So every tool that talks to Alma through `ctx.client()` is protected, including actions like `apply`. A successful check is reused for `ALMA_KEY_CHECK_HOURS` (default 24) if the key's fingerprint (a SHA-256 of the API address and key, never the key itself) is unchanged. A changed key is checked on the next run, and failed checks are never reused. The result is saved in the step's status (shown on the run page) and in `runs/key_check.json` (shown on the menu). Alma reports `"sandbox"` for a Sandbox key (confirmed against UAL's sandbox on 2026-12-08). Production is expected to report `"production"`, but that hasn't been seen yet; any other value stops the run and shows what Alma said. URL Redirect doesn't use `ctx.client()`, because it only adds the key to Alma API URLs a spreadsheet already contains.
 
 **Catalog search (SRU):** Alma's REST API can't search by title or ISBN, so Unique Title Search and the OCLC tools' duplicate check use Alma's SRU service. Its address is built from the key check's answer: `<alma_url>view/sru/<institution code>` (`keycheck.sru_url`), unless `ALMA_SRU_URL_<ENVIRONMENT>` is set. SRU only works once an Alma administrator has added an SRU integration profile. UAL's Sandbox has SRU on (since 2026-12-08); Production answered HTTP 400 (not turned on) that day, so `sru.py` explains that in its error.
+
+**Rules (`alma_tools/rules.py`):** cataloguing rules that staff change on the Rules page instead of in the code. An *area* (`Area`: the Bib Validator's in `tools/bib_validator/ual.py`, the OCLC tools' in `oclc_rules.py`) lists its `Setting`s (text, codes, number, choice, flag, options, or a table of `Column`s) and its starting values. Values live in named profiles in `runs/rules.json`; every change is versioned in `runs/rules_history/`, audited (`event="rules"`) and refused if the page was out of date (`base_version`). `rules.php` builds its forms from `rules show`, so a new setting needs no PHP. A tool adds the profile choice with `profile_field(settings, area)` in `form_fields()`, and reads `ctx.rules(area)`, which snapshots the values into the run so its check and its action use the same rules. `fieldrules.py` has the shared "field rule" (tag with X wildcards, indicators, subfield test) and "condition" (Leader/06, 008 positions, a field's subfield) used in tables. To add a setting: add it to the area with a starting value in each built-in profile, use it in the tool, and add a test; saved profiles without it get the starting value.
+
+**Holdings and items (`items.py`):** the OCLC tools make a holding only together with an item. Library, location, material type and item policy are checked against Alma's configuration (`AlmaCodes`: `conf/libraries`, its locations, and the `PhysicalMaterialType` / `ItemPolicy` code tables), and the barcode with `GET items?item_barcode=`. `create()` deletes the holding again if the item fails.
 
 ## Releases and library versions
 
@@ -87,12 +91,14 @@ No PHP changes are needed.
 ## Conventions
 
 - Keep NLM's folders unchanged. Port the logic into `alma_tools/`, then fix it there. Each tool's module docstring names the NLM script it replaces and lists the differences.
-- NLM-only practice (995 stamps, 035 $9 NLM UIs, MEDLINE checks, local 9XX fields, NLM's OCLC field removals) is a checkbox labelled "(NLM practice)" or "NLM's ...", off by default, until a cataloger decides what applies here.
+- NLM-only practice (995 stamps, 035 $9 NLM UIs, MEDLINE checks, local 9XX fields, NLM's OCLC field removals) is a checkbox labelled "(NLM practice)" or "NLM's ...", off by default, until a cataloger decides what applies here. Once they decide, local practice goes on the Rules page (if it may change) or in the code with a comment giving the date and who decided; the NLM code stays for merges (e.g. the serials tools no longer offer NLM's options).
 - Never put a value from the browser into a path or a shell command. Run names are checked against `RUN_RE` / `RUN_NAME_RE`, and commands are passed to `proc_open` as arrays.
 - In MARC, 008 byte numbers start at 0, so 008/31 is `text[31]`. Some comments in the validator engine say "character 31" for `text[30]`.
 
 ## The Bib Validator engine
 
 `alma_tools/tools/bib_validator/engine/` is NLM's validation and correction code, copied with only its imports changed. Error message strings link a rule to its fix: `validate_marcxml_record()` reports a message, and `route_marc_error()` looks for the same text. If you change a message in one, change it in the other, and update `tests/bib_validator_regression/cases.json`.
+
+The engine itself is unchanged: UAL's rules (`ual.py`) filter its messages, adjust its fixes, and add checks and removals after it (`tool.check()`). The **NLM** profile choice runs it exactly as NLM wrote it. The regression cases test the engine alone.
 
 `cases.json` records the engine's behaviour as of 2026-12-08. It isn't a cataloger-approved standard, so a failing case means behaviour changed and someone should look at it. When a change is intentional, update the case. The rules are NLM practice; which ones apply locally is waiting on a cataloger's review.

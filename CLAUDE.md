@@ -37,6 +37,9 @@ Key points that span several files:
 - **Spreadsheet edit tools** subclass `batch.BatchTool` (`edit_row` changes records in place via `book.record(mms_id)` and `marcedit.py`); `batch.py` does plan → apply, the changed-since-plan check, audit and result sheets. Shared serials edits are in `serials.py`.
 - **Cross-environment tools** (`copy_records.py`) set `requires_production = True` and use `ctx.client("sandbox")` / `ctx.client("production")`; each key is checked separately.
 - **SRU** (catalog search) address comes from the key check (`keycheck.sru_url`) unless `ALMA_SRU_URL_<ENV>` is set. UAL's Sandbox has SRU on; Production didn't (HTTP 400 on 2026-12-08). **OCLC** tools (`oclc.py`, `uses_oclc = True`) need `OCLC_CLIENT_ID` / `OCLC_CLIENT_SECRET`; none exist yet.
+- **Rules page** (`alma_tools/rules.py`, `web/rules.php`): cataloguing rules staff edit themselves, in areas (`bib_validator` in `tools/bib_validator/ual.py`, `oclc` in `oclc_rules.py`) with named profiles, stored in `runs/rules.json` with versioned history. Tools read them with `ctx.rules(area)` (snapshotted into the run) and offer the profile with `profile_field()` in `form_fields()`. Shared field-rule/condition matching is in `fieldrules.py`. The Bib Validator's engine stays NLM's; `ual.py` filters and extends it.
+- **Paused tools:** `Tool.paused = "why"` hides and refuses a tool (the serials tools, pending the Serials cataloguers); `ALMA_ENABLE_PAUSED_TOOLS=1` shows them for developers and tests.
+- **OCLC holdings** are only created together with an item (`items.py`), checked against Alma's conf first, and the holding is deleted again if the item fails.
 - **NLM-only practice** in ported tools (995 stamps, 035 $9, MEDLINE, 988, local 9XX, NLM's OCLC field removals) is an opt-in checkbox, off by default, pending a cataloger's review. Each tool module's docstring lists how it differs from NLM's script.
 
 ## NLM's original scripts

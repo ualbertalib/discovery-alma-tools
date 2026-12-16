@@ -45,7 +45,17 @@ Ceased Title, Title Change, ISSN Update and Frequency Change take a spreadsheet 
 
 ### NLM options
 
-Several tools come from the National Library of Medicine and can follow NLM's local practice (995 review stamps, NLM Unique IDs in 035 $9, MEDLINE checks, local 9XX fields...). These are checkboxes marked **(NLM practice)** and are off unless you tick them. Whether any of them should be used here is a cataloger's decision.
+Several tools come from the National Library of Medicine and can follow NLM's local practice (995 review stamps, NLM Unique IDs in 035 $9, MEDLINE checks, local 9XX fields...). Where these are still offered they are checkboxes marked **(NLM practice)** and are off unless you tick them. The serials tools no longer offer them, because the Serials cataloguers want none of them.
+
+## Rules page
+
+The **Rules** page (in the menu) holds the cataloguing rules the Bib Validator and the OCLC tools follow, so cataloguers can change them without a programmer. Anyone who can use Alma Tools can change them, and a change counts from the next run.
+
+- **Profiles:** each area (Bib Validator, OCLC to Alma) has named sets of rules. **UAL** is the default; copy it to make one for a special project (e.g. different agencies or languages), then choose that profile on the tool's form. The default profile can't be deleted, but another profile can be made the default.
+- **Editing:** press **Edit** next to a profile. Lists of codes are comma-separated. Tables have three empty rows for new lines; tick **Remove** to delete a line. If something is wrong, nothing is saved and the problem is shown next to it.
+- **Field rules** (used in several tables): a tag (`650`, or `6XX` / `9XX` for a range), indicators (`_` means blank; empty means any), and optionally a subfield test, e.g. $2 *is not* `lcgft, rvmgf` or $5 *has*. Values are compared without capitals and without a final period.
+- **History:** every change is listed at the foot of the page with who made it, and any earlier version of an area can be restored (version 0 is the rules as first set up). Each run shows which profile and version it used.
+- If two people edit at once, the second save is refused and they're asked to reload, so nobody's change is lost silently.
 
 ## The tools
 
@@ -58,9 +68,9 @@ Checks one bib record against several hundred cataloging rules: 008 bytes, indic
 - **Can be fixed automatically**: the tool knows the fix, and you see it before anything is saved.
 - **Needs a cataloger**: the problem needs a person's judgment.
 
-**Rule set:** use **Regular**. **IndexCat** applies NLM's extra rules for their IndexCat collection.
+**Rules profile:** **UAL** (the default) follows our cataloguers' rules on the Rules page; **NLM (original rules, unchanged)** runs the National Library of Medicine's rules exactly as they wrote them, for comparison.
 
-The rules come from the National Library of Medicine. Some, such as MeSH 655 terms, 035 $9 and local 9XX fields, are NLM practice and are being reviewed for local use. If a suggested fix looks wrong for our practice, don't save it, and report it.
+With the UAL rules, NLM-only checks (035 $9, 060, 042 and encoding level, MeSH and genre/008 pairs) are switched off, 999 fields (Workflows holdings) are ignored, and 040 $b is reported rather than changed. On top of NLM's checks, UAL's rules check subject headings' second indicators, 655 indicators and $2 codes, that a record has a 6XX at all, that it has the vocabularies listed (e.g. LCSH, or RVM for French records), the "if … then …" pairs (e.g. a thesis in 008/24-27 needs 655 "Academic theses" and a 502), and remove fields such as 653 and MeSH headings when the fix is saved. All of these can be changed on the Rules page. If a suggested fix looks wrong for our practice, don't save it, and report it.
 
 ### URL Redirect
 Upload an Excel file (`.xlsx`) with a column of video URLs, with the headings in row 1. For each URL the tool:
@@ -77,16 +87,16 @@ Saves one bib record's XML: `<mms>_bib.xml` (exactly as Alma's API sends it) and
 Takes one record's title (245 $a $n $p, without the non-filing characters) and lists every other record whose 245 or 130 is the same once capitals, accents and punctuation are ignored, e.g. to decide whether a 130 qualifier is needed. It uses Alma's catalog search (SRU). Nothing in Alma is changed.
 
 ### Ceased Title *(can change Alma)*
-Spreadsheet headings: **MMS ID**, **Ceased date** (how the last issue is described, e.g. `v. 50, no. 4 (Dec. 2024)`; it must contain a 4-digit year). For each record: 008/06 becomes `d` and 008/11-14 the ceased year, the open date range in 260/264 $c and $3 is closed, and "ceased with ..." is added to the 362 (or a 362 is added). NLM options: skip titles indexed in MEDLINE/PubMed; stamp the 995.
+Spreadsheet headings: **MMS ID**, **Ceased date** (how the last issue is described, e.g. `v. 50, no. 4 (Dec. 2024)`; it must contain a 4-digit year). For each record: 008/06 becomes `d` and 008/11-14 the ceased year, the open date range in 260/264 $c and $3 is closed (`2015-` becomes `2015-2024`, `[2015]-` becomes `[2015]-2024`), and "ceased with ..." is added to the 362 (or a 362 is added).
 
 ### Title Change *(can change Alma)*
-Spreadsheet headings: **Previous title MMS ID**, **New title MMS ID**, and optionally **Ceased date**. The previous title gets a 785 (Continued by) link to the new title and, with a ceased date, is marked ceased as Ceased Title does; the new title gets a 780 (Continues) link back, unless it already has a 780. The links carry the other record's title ($t), ISSN ($x), and LCCN and OCLC number ($w). If one record appears in two rows (A→B, then B→C), both changes are made and it's saved once. NLM options: NLM UIs in the links, the 988, the 995.
+Spreadsheet headings: **Previous title MMS ID**, **New title MMS ID**, and optionally **Ceased date**. The previous title gets a 785 (Continued by) link to the new title and, with a ceased date, is marked ceased as Ceased Title does; the new title gets a 780 (Continues) link back, unless it already has a 780. The links carry the other record's title ($t), ISSN ($x), and LCCN and OCLC number ($w). If one record appears in two rows (A→B, then B→C), both changes are made and it's saved once.
 
 ### ISSN Update *(can change Alma)*
-Spreadsheet headings: **MMS ID**, **Print ISSN**, **Electronic ISSN**, **Linking ISSN** (any of the three may be empty). The record's format decides which ISSN comes first: electronic if 006/00 is `m` or 337 $a is "computer", otherwise print. The record's 022 fields are replaced: the first has that format's ISSN in $a and the linking ISSN in $l, the second has the other format's ISSN. ISSNs must look like `1234-567X`. NLM options: find records by **NLM UI** (035 $9) instead of MMS ID; NLM's 022 $9/$7 format codes; the 995; removing "[updated]" from 260 $b.
+Spreadsheet headings: **MMS ID**, **Print ISSN**, **Electronic ISSN**, **Linking ISSN** (any of the three may be empty). The record's format decides which ISSN comes first: electronic if 006/00 is `m`, 008/23 is `o` or 337 $a is "computer", otherwise print. The record's 022 fields are replaced: the first has that format's ISSN in $a and the linking ISSN in $l, the second has the other format's ISSN. ISSNs must look like `1234-567X`.
 
 ### Frequency Change *(can change Alma)*
-Spreadsheet headings: **MMS ID**, **New Frequency** (e.g. Monthly, Quarterly, Bimonthly, Irregular; the tool's page lists them all), **Effective Year**, and optionally **Continuous Publication** (yes/no) and **Note Override**. The current 310 becomes a 321 with its dates closed the year before, a new 310 starts in the effective year, and 008/18-19 are set to match. With Continuous Publication, a 515 note is added (Note Override replaces its standard text).
+Spreadsheet headings: **MMS ID**, **New Frequency** (e.g. Monthly, Quarterly, Bimonthly, Irregular; the tool's page lists them all), **Effective Year**, and optionally **Source URL** (for your reference). The current 310 becomes a 321 with its dates closed the year before, a new 310 starts in the effective year, and 008/18-19 are set to match (semimonthly is coded regular). No 515 note is added.
 
 ### Batch Alma Sets *(can change Alma)*
 Splits a large bibliographic set into itemized sets of at most the size you choose, named "<name> Batch 1", "Batch 2"... Give the **set ID** from Alma's Manage Sets page (not an MMS ID). You see the sets that would be made before any are created. The API key needs the Configuration read/write permission for this.
@@ -95,10 +105,23 @@ Splits a large bibliographic set into itemized sets of at most the size you choo
 Only available once a Production key is set up. Copy Bib to Sandbox copies a Production bib record with its holdings, items and portfolios into the Sandbox (the Sandbox needs the same libraries and locations). The authority tools copy one authority record either way. The copies get new IDs. Copying into Production is refused if Production already has a record with that ID.
 
 ### OCLC to Alma – Book and – Journal *(can change Alma)*
-Give an ISBN (Book) or ISSN (Journal). The tool checks whether Alma already has it, then picks the best English-language WorldCat record that really has that number in its 020/022: full-level records and records from major agencies (LC, LAC, NLM, BL) first. It shows the chosen record and the others it looked at. Once you confirm, it creates the record in Alma, with a holding if you give a library code, a location code and a shelving scheme. NLM options: NLM's field removals (including 856 and 776) and its move of subject headings to 950; NLM's local fields. Needs an OCLC WorldCat Metadata API key; the page says so if there isn't one yet.
+Give an ISBN (Book) or ISSN (Journal). The tool checks whether Alma already has it, then picks the best WorldCat record that really has that number in its 020/022 $a (qualifiers such as "(pbk.)" are ignored; 022 $l doesn't count). How records are scored comes from the **OCLC to Alma** rules profile on the Rules page; with the UAL rules:
+
+- only records catalogued in English (040 $b) are considered;
+- points for the encoding level (blank, I, L or 1: 100; M: 90; 8: 80), for the cataloguing agency (DLC, NLC, NLM, BL: 50; add others for one run in **Extra cataloguing agencies**), and for fields (042 $a pcc/lccopycat/nlc: 30; an 050 or 055: 20);
+- a tie goes to the record with the most fields.
+
+The page shows the chosen record, every record looked at with its points, the fields the rules remove (e.g. 019, 029, 263, 856, all 9XX, MeSH headings; tick **Don't remove the fields listed on the Rules page** to keep them), and the 090 call number made from the 050 or 055. Once you confirm, it creates the record in Alma.
+
+**Holding and item:** give a **barcode**, **library** and **location** (codes or names) and a holding and an item are created with the bib; leave all three empty for the bib only. A holding is never made without its item: if the item can't be created, the holding is removed again. Material type and item policy come from the rules profile (UAL: Book, no policy) unless you give others. The item also gets Statistics Note 1 and today's receiving date. Everything is checked with Alma before you're offered the button, including whether the barcode is already used.
+
+NLM options: NLM's field removals and its move of subject headings to 950; NLM's local fields. Needs an OCLC WorldCat Metadata API key; the page says so if there isn't one yet.
+
+### OCLC to Alma – Print batch *(can change Alma)*
+The same as the Book tool for a spreadsheet of books: headings **ISBN**, **Barcode**, **Library**, **Location**, and optionally **Material type** and **Item policy** (for rows that differ from the form). Each row gets its own holding and item, so one sheet can cover several libraries. Rows already in Alma are skipped, as are rows with a problem (a barcode already in Alma or used twice in the sheet, an unknown library or location...); `plan.xlsx` lists them all. Once you confirm, each book is created with its holding and item, and `results.xlsx` lists what happened. At most 200 rows at a time.
 
 ### OCLC to Alma – eBook batch *(can change Alma)*
-A spreadsheet with an **eISBN** column (NLM's template with No., Book Title, Series, Edition, eISBN works as it is), plus the electronic collection ID, service ID and library code for the portfolios. eISBNs already in Alma are skipped; for the others you see the WorldCat record that would be used. Once you confirm, each gets a bib record and a portfolio (linked by the DOI from WorldCat's 856, when there is one).
+A spreadsheet with an **eISBN** column (NLM's template with No., Book Title, Series, Edition, eISBN works as it is), plus the electronic collection ID, service ID and library code for the portfolios. eISBNs already in Alma are skipped; for the others you see the WorldCat record that would be used. Once you confirm, each gets a bib record and a portfolio (linked by the DOI from WorldCat's 856, when there is one). The record is chosen and cleaned up with the rules profile you pick, as for the Book tool, but no call number is made.
 
 ## When something goes wrong
 
