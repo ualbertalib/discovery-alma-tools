@@ -72,26 +72,113 @@ class Posts:
             return 200, {}, "<bib><mms_id>99777000001</mms_id></bib>"
         if path.endswith("holdings"):
             return 200, {}, "<holding><holding_id>22777</holding_id></holding>"
+        if path.endswith("/items"):
+            if self.item_status != 200:
+                return self.item_status, {}, "<web_service_result><errorList><error><errorCode>401</errorCode>" \
+                                             "<errorMessage>Bad policy</errorMessage></error></errorList></web_service_result>"
+            return 200, {}, "<item><item_data><pid>23777</pid><barcode>3162101</barcode></item_data></item>"
         return 200, {}, "<portfolio><id>53777</id></portfolio>"
+
+    item_status = 200
+
+
+def mock_alma_codes(used_barcodes=()):
+    """Alma's libraries, locations and code tables, and its barcode lookup."""
+    responses.get(f"{BASE}/conf/libraries", json={"library": [{"code": "HSS", "name": "Rutherford HSS"},
+                                                              {"code": "BSJ", "name": "Bibliothèque Saint-Jean"}]})
+    for lib in ("HSS", "BSJ"):
+        responses.get(f"{BASE}/conf/libraries/{lib}/locations",
+                      json={"location": [{"code": "stacks", "name": "Stacks"}, {"code": "ref", "name": "Reference"}]})
+    responses.get(f"{BASE}/conf/code-tables/PhysicalMaterialType",
+                  json={"row": [{"code": "BOOK", "description": "Book"}, {"code": "SCORE", "description": "Score"}]})
+    responses.get(f"{BASE}/conf/code-tables/ItemPolicy", json={"row": [{"code": "NOLOAN", "description": "No loan"}]})
+
+    def barcode(request):
+        code = request.params.get("item_barcode")
+        return (302, {"Location": f"{BASE}/bibs/1/holdings/2/items/3"}, "") if code in used_barcodes else \
+            (400, {}, "<web_service_result><errorList><error><errorCode>401689</errorCode><errorMessage>No items "
+                      "found for barcode</errorMessage></error></errorList></web_service_result>")
+    responses.add_callback(responses.GET, f"{BASE}/items", callback=barcode)
 
 
 # ---------------------------------------------------------------- choosing and normalizing
 
 
-def test_score_and_choose_prefer_full_level_major_agency_then_older():
-    assert oclc.score(brief(1)) == 150 and oclc.score(brief(1, "8", "XYZ")) == 80 and oclc.score(brief(1, "3", "X")) == 0
+UAL = __import__("alma_tools.oclc_rules", fromlist=["AREA"]).AREA.starting["UAL"]
 
-    class Fake:
-        def search(self, q):
-            assert q == f"bn:{ISBN}"
-            return [brief(30, "3", "X"), brief(20), brief(10), brief(5, lang="fre")]
 
-        def marcxml(self, n):
-            return marcxml(n) if n != "10" else marcxml(n, number="000")   # 10 lacks the ISBN
+def test_scores_come_from_the_rules():
+    assert oclc.brief_score(brief(1), UAL) == 150                           # blank level 100 + DLC 50
+    assert oclc.brief_score(brief(1, "M", "XYZ"), UAL) == 90
+    assert oclc.brief_score(brief(1, "8", "BL"), UAL) == 130
+    assert oclc.brief_score(brief(1, "3", "AEU"), UAL) == 0
+    assert oclc.brief_score(brief(1, "3", "AEU"), UAL, ("aeu",)) == 50      # an extra agency for one run
+    rec = oclc.parse_record(marcxml(1, extra='<datafield tag="042" ind1=" " ind2=" "><subfield code="a">lccopycat'
+                                               '</subfield></datafield><datafield tag="050" ind1="0" ind2="0">'
+                                               '<subfield code="a">QA76</subfield></datafield>'))
+    assert oclc.field_points(rec, UAL) == (50, ["042 +30", "050, 055 +20"])
 
-    choice = oclc.choose(Fake(), "isbn", ISBN)
-    assert choice.chosen["oclc_number"] == "20"
-    assert [c["note"] for c in choice.candidates] == [f"{ISBN} isn't in its 020 $a", "chosen", "not checked"]
+
+class FakeWorldCat:
+    def __init__(self, briefs, records):
+        self.briefs, self.records, self.fetched = briefs, records, []
+
+    def search(self, q):
+        return self.briefs
+
+    def marcxml(self, n):
+        self.fetched.append(n)
+        return self.records.get(n, "")
+
+
+def test_choose_scores_fields_and_breaks_ties_by_most_fields():
+    big = '<datafield tag="500" ind1=" " ind2=" "><subfield code="a">More</subfield></datafield>'
+    pcc = '<datafield tag="042" ind1=" " ind2=" "><subfield code="a">pcc</subfield></datafield>'
+    wc = FakeWorldCat([brief(30, "3", "X"), brief(20), brief(10), brief(40), brief(5, lang="fre")],
+                      {"30": marcxml(30, extra=pcc), "20": marcxml(20), "10": marcxml(10, number="000"),
+                       "40": marcxml(40, extra=big)})
+    choice = oclc.choose(wc, "isbn", ISBN, UAL)
+    assert choice.chosen["oclc_number"] == "40"                    # 150 like 20, but more fields
+    assert {c["oclc_number"]: c["note"] for c in choice.candidates} == {
+        "40": "chosen", "20": "matches", "30": "matches", "10": f"{ISBN} isn't in its 020 $a"}
+    assert "5" not in wc.fetched                                   # catalogued in French
+    oldest = oclc.choose(wc, "isbn", ISBN, dict(UAL, tie_break="oldest"))
+    assert oldest.chosen["oclc_number"] == "20"
+    capped = oclc.choose(wc, "isbn", ISBN, dict(UAL, max_candidates=1))     # only 10 (best brief score, oldest)
+    assert capped.chosen is None and [c["note"] for c in capped.candidates].count("not checked") == 3
+
+
+def test_isbn_matching_ignores_qualifiers_and_can_match_the_other_form():
+    for text in ("9780131103627", "9780131103627 (pbk.)", "9780131103627 pbk.", "9780131103627 : pbk.",
+                 "978-0-13-110362-7(pbk.)"):
+        rec = oclc.parse_record(marcxml(1, number=text))
+        assert oclc.has_number(rec, "020", ISBN), text
+    q = oclc.parse_record(marcxml(1, number="0131103628"))
+    assert not oclc.has_number(q, "020", ISBN) and oclc.has_number(q, "020", ISBN, isbn_10_13=True)
+    assert oclc.isbn_forms("0131103628") == {"0131103628", ISBN}
+    linking = oclc.parse_record(f'<record><datafield tag="022" ind1=" " ind2=" "><subfield code="l">1550-7416'
+                                f'</subfield></datafield></record>')
+    assert not oclc.has_number(linking, "022", "1550-7416")
+
+
+def test_ual_cleanup_and_call_number():
+    extra = ('<datafield tag="050" ind1=" " ind2="4"><subfield code="a">QA76.73</subfield><subfield code="b">L88 2020'
+             '</subfield></datafield><datafield tag="090" ind1=" " ind2=" "><subfield code="a">theirs</subfield></datafield>'
+             '<datafield tag="500" ind1=" " ind2=" "><subfield code="a">Their copy</subfield><subfield code="5">XYZ'
+             '</subfield></datafield><datafield tag="650" ind1=" " ind2="2"><subfield code="a">MeSH</subfield></datafield>'
+             '<datafield tag="655" ind1=" " ind2="7"><subfield code="a">Fiction</subfield><subfield code="2">gsafd'
+             '</subfield></datafield><datafield tag="938" ind1=" " ind2=" "><subfield code="a">x</subfield></datafield>')
+    values = dict(UAL, callnumber_replacements=[{"find": r"(\$a[A-Z]+)(\d)", "replace": "$1 $2"}])
+    report = {}
+    rec = ET.fromstring(oclc.normalize(marcxml(1, extra=extra), rules=values, report=report))
+    tags = [f.get("tag") for f in rec.findall("datafield")]
+    assert "856" not in tags and "938" not in tags and "500" not in tags and "655" not in tags
+    assert [f.findtext("subfield") for f in rec.findall("datafield[@tag='650']")] == ["Subject"]   # 650 _0 kept
+    assert report["callnumber"] == "090 __ $a QA 76.73 $b L88 2020"
+    assert len(rec.findall("datafield[@tag='090']")) == 1 and "950" not in tags
+    assert len(report["removed"]) == 6
+    kept = ET.fromstring(oclc.normalize(marcxml(1, extra=extra), rules=values, cleanup=False))
+    assert kept.find("datafield[@tag='856']") is not None and kept.find("datafield[@tag='090']/subfield").text == "QA 76.73"
 
 
 def test_normalize_generic_and_nlm_options():
@@ -136,29 +223,116 @@ def test_oclc_tools_say_when_oclc_is_not_set_up(capsys, monkeypatch):
 
 
 @responses.activate
-def test_oclc_book_check_then_create_with_holding(capsys):
+def test_oclc_book_check_then_create_with_holding_and_item(capsys):
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer())
+    f050 = '<datafield tag="050" ind1="0" ind2="0"><subfield code="a">QA76</subfield><subfield code="b">.K47</subfield></datafield>'
+    mock_worldcat([brief(20)], {"20": marcxml(20, extra=f050)})
+    alma = Posts()
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", "number=978-0-13-110362-7",
+                   "--set", "library=Rutherford HSS", "--set", "location=stacks", "--set", "barcode=3162101",
+                   "--set", "material_type=score")
+    assert run(name) == EXIT_OK
+    res = result(name)
+    pairs = dict(map(tuple, res["sections"][0]["pairs"]))
+    assert "ready to add" in res["summary"] and pairs["In Alma Sandbox"] == "Not in Alma"
+    assert pairs["Rules"] == "UAL (rules version 0)" and pairs["Call number"] == "090 __ $a QA76 $b .K47"
+    assert pairs["Holding and item"].startswith("HSS / stacks, barcode 3162101, SCORE")
+    assert "856" in next(s for s in res["sections"] if s["title"] == "Fields removed by the rules")["items"][0]
+    assert alma.bodies == []
+
+    assert run(name, step="create") == EXIT_OK
+    (bib_path, bib), (hold_path, hold), (item_path, item) = alma.bodies
+    assert bib_path == "bibs" and "<suppress_from_publishing>false" in bib and "Title 20" in bib
+    assert hold_path == "bibs/99777000001/holdings" and item_path == "bibs/99777000001/holdings/22777/items"
+    f852 = ET.fromstring(hold).find(".//datafield[@tag='852']")
+    assert [(s.get("code"), s.text) for s in f852] == [("b", "HSS"), ("c", "stacks"), ("h", "QA76"), ("i", ".K47")]
+    data = ET.fromstring(item).find("item_data")
+    assert data.findtext("barcode") == "3162101" and data.findtext("physical_material_type") == "SCORE"
+    assert data.findtext("statistics_note_1") == "NLMO2A" and data.findtext("arrival_date").endswith("Z")
+    assert data.find("policy") is None
+    audit = (run_path(name).parent / "audit.log").read_text()
+    assert audit.count('"alma_write"') == 3
+
+
+@responses.activate
+def test_holding_is_removed_again_if_the_item_fails(capsys):
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer())
+    mock_worldcat([brief(20)], {"20": marcxml(20)})
+    alma = Posts()
+    alma.item_status = 400
+    responses.delete(f"{BASE}/bibs/99777000001/holdings/22777", status=204)
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=HSS",
+                   "--set", "location=stacks", "--set", "barcode=3162101")
+    assert run(name) == EXIT_OK
+    assert run(name, step="create") == EXIT_FAILED
+    assert "holding was removed again" in result(name, "create")["summary"]
+    assert any(c.request.method == "DELETE" for c in responses.calls)
+
+
+@responses.activate
+def test_item_details_are_checked_before_anything_is_offered(capsys):
+    mock_conf()
+    mock_alma_codes(used_barcodes={"3162101"})
+    responses.get(SRU, body=sru_answer())
+    mock_worldcat([brief(20)], {"20": marcxml(20)})
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=CAM",
+                   "--set", "barcode=3162101")
+    assert run(name) == EXIT_FAILED
+    assert "give the location too" in " ".join(next(s for s in result(name)["sections"] if s["kind"] == "list")["items"])
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=CAM",
+                   "--set", "location=x", "--set", "barcode=3162101", "--set", "item_policy=lost")
+    assert run(name) == EXIT_FAILED
+    problems = next(s for s in result(name)["sections"] if s["title"] == "Holding and item problems")["items"]
+    assert problems == ["Alma has no library “CAM”.", "Alma has no item policy “lost”.",
+                        "Barcode 3162101 is already used by an item in Alma."]
+    assert result(name)["actions"] == []
+
+
+@responses.activate
+def test_bib_only_when_no_item_is_given(capsys):
     mock_conf()
     responses.get(SRU, body=sru_answer())
     mock_worldcat([brief(20)], {"20": marcxml(20)})
     alma = Posts()
-    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", "number=978-0-13-110362-7",
-                   "--set", "library=MAIN", "--set", "location=STACKS", "--set", "scheme=0")
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}")
     assert run(name) == EXIT_OK
-    res = result(name)
-    assert "ready to add" in res["summary"]
-    assert ["In Alma Sandbox", "Not in Alma"] in res["sections"][0]["pairs"]
-    assert "245 10 $a Title 20" in res["sections"][2]["text"]
-    assert alma.bodies == []
-
+    assert ["Holding and item", "none (bib only)"] in result(name)["sections"][0]["pairs"]
     assert run(name, step="create") == EXIT_OK
-    (bib_path, bib), (hold_path, hold) = alma.bodies
-    assert bib_path == "bibs" and "<suppress_from_publishing>false" in bib and "Title 20" in bib
-    assert hold_path == "bibs/99777000001/holdings"
-    f852 = ET.fromstring(hold).find(".//datafield[@tag='852']")
-    assert f852.get("ind1") == "0" and [s.text for s in f852] == ["MAIN", "STACKS"]
-    assert "99777000001" in result(name, "create")["summary"]
-    audit = (run_path(name).parent / "audit.log").read_text()
-    assert audit.count('"alma_write"') == 2
+    assert [p for p, _ in alma.bodies] == ["bibs"]
+
+
+@responses.activate
+def test_print_batch(capsys, tmp_path):
+    mock_conf()
+    mock_alma_codes(used_barcodes={"999"})
+    responses.add_callback(responses.GET, SRU, callback=lambda r: (200, {}, sru_answer(["991555"] if "9780000000002" in r.url else [])))
+    mock_worldcat([brief(20)], {"20": marcxml(20, extra='<datafield tag="020" ind1=" " ind2=" "><subfield code="a">'
+                                                         '9780000000001</subfield></datafield>')})
+    alma = Posts()
+    wb = openpyxl.Workbook()
+    for row in (["ISBN", "Barcode", "Library", "Location", "Material type"],
+                ["9780000000001", "111", "HSS", "stacks", ""], ["9780000000002", "112", "BSJ", "ref", ""],
+                ["9780000000001", "111", "BSJ", "ref", "Score"], ["9780000000001", "999", "HSS", "stacks", ""],
+                ["9780000000001", "", "HSS", "stacks", ""], ["12", "113", "HSS", "stacks", ""]):
+        wb.active.append(row)
+    path = tmp_path / "books.xlsx"
+    wb.save(path)
+    name = new_run(capsys, "oclc_print_batch", "--user", "alice", "--file", f"spreadsheet={path}",
+                   "--set", "item_policy=No loan")
+    assert run(name) == EXIT_OK
+    rows = next(s for s in result(name)["sections"] if s["title"] == "Books")["rows"]
+    assert [r[2] for r in rows] == ["Will create", "Already in Alma", "Problem", "Problem", "Problem", "Problem"]
+    assert "used by another row" in rows[2][3] and "already used by an item" in rows[3][3]
+    assert "give the barcode too" in rows[4][3] and "isn't an ISBN" in rows[5][3]
+    assert "NOLOAN" in rows[0][6]
+    assert run(name, step="create") == EXIT_OK
+    assert [p for p, _ in alma.bodies] == ["bibs", "bibs/99777000001/holdings", "bibs/99777000001/holdings/22777/items"]
+    assert ET.fromstring(alma.bodies[2][1]).findtext("item_data/policy") == "NOLOAN"
+    assert (run_path(name) / "outputs" / "results.xlsx").exists()
 
 
 @responses.activate

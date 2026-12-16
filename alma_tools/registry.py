@@ -258,7 +258,7 @@ def all_tools() -> dict[str, Tool]:
     from .tools.copy_records import CopyAuthorityToProduction, CopyAuthorityToSandbox, CopyBibToSandbox
     from .tools.frequency_change import FrequencyChange
     from .tools.issn_update import IssnUpdate
-    from .tools.oclc_to_alma import OclcBook, OclcEbookBatch, OclcJournal
+    from .tools.oclc_to_alma import OclcBook, OclcEbookBatch, OclcJournal, OclcPrintBatch
     from .tools.record_download import RecordDownload
     from .tools.title_change import TitleChange
     from .tools.unique_title_search import UniqueTitleSearch
@@ -266,7 +266,7 @@ def all_tools() -> dict[str, Tool]:
     tools = [BasicConnection(), RecordDownload(), BibValidator(), UniqueTitleSearch(), UrlRedirect(),
              CeasedTitle(), TitleChange(), IssnUpdate(), FrequencyChange(), BatchSets(),
              CopyBibToSandbox(), CopyAuthorityToSandbox(), CopyAuthorityToProduction(),
-             OclcBook(), OclcJournal(), OclcEbookBatch()]
+             OclcBook(), OclcJournal(), OclcEbookBatch(), OclcPrintBatch()]
     return {t.slug: t for t in tools}
 
 

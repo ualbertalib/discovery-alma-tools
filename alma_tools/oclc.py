@@ -4,13 +4,17 @@ Merged from NLM's "OCLC to Alma" tools (book_workflow.py, journal_workflow.py,
 ebook_batch_workflow.py and their src/shared/ copies). Needs a WSKey for the WorldCat
 Metadata API in .env (OCLC_CLIENT_ID, OCLC_CLIENT_SECRET).
 
-How a record is chosen (NLM's rules):
-  1. Search WorldCat (bn:<ISBN> or in:<ISSN>) and keep records cataloged in English.
-  2. Score them: full-level cataloging (Leader/17 blank, I, L, M, 1) +100, prepublication (8) +80;
-     a major agency (DLC, NLC, NLM, BL) +50. Best score first; ties go to the older (lower) OCLC number.
-  3. Fetch full records in that order and keep those whose 020/022 $a really is the number searched,
-     stopping at the first scoring 80 or more, or after 5 lower-scoring matches.
-  4. Of those, take the one with the most fields.
+How a record is chosen (the rules profile's values, from the Rules page; see oclc_rules.py):
+  1. Search WorldCat (bn:<ISBN> or in:<ISSN>) and keep records cataloged in the profile's
+     languages (040 $b; UAL: eng).
+  2. Download up to max_candidates of them (best encoding level and agency first) and keep
+     those whose 020/022 $a really is the number searched.
+  3. Score each: points for its encoding level, its cataloging agency, and fields it has
+     (UAL: blank/I/L/1 100, M 90, 8 80; DLC/NLC/NLM/BL 50; 042 pcc/lccopycat/nlc 30; 050/055 20).
+  4. The best score wins; among equal scores, the record with the most fields (or the oldest,
+     as the profile says), then the oldest.
+NLM's script counted M as full level, stopped at the first match scoring 80 or more (so the
+oldest such record won), and had no points for fields.
 """
 
 import datetime
@@ -21,12 +25,11 @@ from xml.etree import ElementTree as ET
 
 import requests
 
+from . import fieldrules as fr
 from .config import ConfigError, Settings
 from .oclc_countries import MARC_COUNTRY_MAP
 
 MARC_NS = "http://www.loc.gov/MARC21/slim"
-FULL_LEVELS = (" ", "I", "L", "M", "1")
-MAJOR_AGENCIES = ("DLC", "NLC", "NLM", "BL")
 
 # NLM practice, applied only with the matching option:
 NLM_REMOVE = ("012", "016", "029", "037", "049", "051", "060", "096", "265", "380", "386", "541", "561", "562",
@@ -116,10 +119,45 @@ class OclcClient:
 # ---------------------------------------------------------------- choosing a record
 
 
-def score(brief: dict) -> int:
-    info = brief.get("catalogingInfo") or {}
-    s = 100 if info.get("levelOfCataloging", "") in FULL_LEVELS else 80 if info.get("levelOfCataloging") == "8" else 0
-    return s + (50 if info.get("catalogingAgency", "") in MAJOR_AGENCIES else 0)
+def _info(brief: dict) -> dict:
+    return brief.get("catalogingInfo") or {}
+
+
+def level_points(level: str, values: dict) -> int:
+    for row in values.get("levels") or ():
+        if (level or " ") in {fr.indicator(x) for x in row.get("levels") or ()}:
+            return int(row.get("points") or 0)
+    return 0
+
+
+def agency_points(agency: str, values: dict, extra: tuple[str, ...] = ()) -> int:
+    agency = (agency or "").strip().upper()
+    best = 0
+    for row in values.get("agencies") or ():
+        if agency in {a.strip().upper() for a in row.get("agencies") or ()}:
+            best = max(best, int(row.get("points") or 0))
+    if extra and agency in {a.strip().upper() for a in extra}:
+        best = max(best, max((int(r.get("points") or 0) for r in values.get("agencies") or ()), default=0))
+    return best
+
+
+def brief_score(brief: dict, values: dict, extra: tuple[str, ...] = ()) -> int:
+    """Points WorldCat's brief record already shows: encoding level and agency."""
+    info = _info(brief)
+    return level_points(info.get("levelOfCataloging", ""), values) + \
+        agency_points(info.get("catalogingAgency", ""), values, extra)
+
+
+def field_points(record: ET.Element, values: dict) -> tuple[int, list[str]]:
+    """Points for the fields the record has, and what they were for (e.g. ["042 pcc +30"])."""
+    total, why = 0, []
+    for row in values.get("field_points") or ():
+        rule = fr.FieldRule.from_row(row)
+        if rule.find(record):
+            pts = int(row.get("points") or 0)
+            total += pts
+            why.append(f"{', '.join(rule.tags)} +{pts}")
+    return total, why
 
 
 def _oclc_int(brief: dict) -> int:
@@ -140,40 +178,63 @@ def parse_record(marcxml: str) -> ET.Element:
     return record
 
 
-def has_number(record: ET.Element, tag: str, number: str) -> bool:
-    """Whether a `tag` $a is the number (ignoring qualifiers like "(online)" and hyphens in ISBNs)."""
-    want = number.replace("-", "") if tag == "020" else number
+def isbn_forms(isbn: str) -> set[str]:
+    """An ISBN and its other form (10 <-> 13 digits, for 978 ISBNs)."""
+    isbn = isbn.replace("-", "").upper()
+    forms = {isbn}
+    if len(isbn) == 10 and isbn[:9].isdigit():
+        core = "978" + isbn[:9]
+        check = (10 - sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(core)) % 10) % 10
+        forms.add(core + str(check))
+    elif len(isbn) == 13 and isbn.startswith("978") and isbn.isdigit():
+        core = isbn[3:12]
+        check = (11 - sum(int(d) * (10 - i) for i, d in enumerate(core)) % 11) % 11
+        forms.add(core + ("X" if check == 10 else str(check)))
+    return forms
+
+
+def has_number(record: ET.Element, tag: str, number: str, isbn_10_13: bool = False) -> bool:
+    """Whether a `tag` $a is the number. Only $a counts (not $z, $y or 022 $l); qualifiers such as
+    "(pbk.)", " : pbk." or "pbk." after it, and hyphens in ISBNs, are ignored."""
+    if tag == "020":
+        want = isbn_forms(number) if isbn_10_13 else {number.replace("-", "").upper()}
+    else:
+        want = {number.upper()}
     for f in record.findall(f"datafield[@tag='{tag}']"):
         for s in f.findall("subfield[@code='a']"):
-            value = (s.text or "").strip().split(" ")[0]
-            if (value.replace("-", "") if tag == "020" else value) == want:
+            m = re.match(r"\s*([0-9Xx-]+)", s.text or "")
+            value = m.group(1).upper() if m else ""
+            if (value.replace("-", "") if tag == "020" else value) in want:
                 return True
     return False
 
 
 @dataclass
 class Choice:
-    candidates: list[dict] = field(default_factory=list)   # every English record looked at, best first
+    candidates: list[dict] = field(default_factory=list)   # every record looked at, best first
     chosen: dict | None = None
     marcxml: str = ""
 
 
-def choose(oclc: OclcClient, kind: str, number: str, log=lambda m: None) -> Choice:
-    """Find the best WorldCat record for an ISBN (kind "isbn") or ISSN ("issn")."""
+def choose(oclc: OclcClient, kind: str, number: str, values: dict, extra_agencies: tuple[str, ...] = (),
+           log=lambda m: None) -> Choice:
+    """Find the best WorldCat record for an ISBN (kind "isbn") or ISSN ("issn") with a rules
+    profile's values (oclc_rules.py)."""
     index, tag = ("bn", "020") if kind == "isbn" else ("in", "022")
+    languages = {x.strip().lower() for x in values.get("languages") or ()}
     briefs = [b for b in oclc.search(f"{index}:{number}")
-              if (b.get("catalogingInfo") or {}).get("catalogingLanguage") == "eng"]
-    briefs.sort(key=lambda b: (-score(b), _oclc_int(b)))
+              if not languages or (_info(b).get("catalogingLanguage") or "").lower() in languages]
+    briefs.sort(key=lambda b: (-brief_score(b, values, extra_agencies), _oclc_int(b)))
+    limit = int(values.get("max_candidates") or 20)
     choice = Choice()
-    for b in briefs:
-        choice.candidates.append({"oclc_number": str(b.get("oclcNumber", "")), "title": b.get("title", ""),
-                                  "score": score(b),
-                                  "level": (b.get("catalogingInfo") or {}).get("levelOfCataloging", ""),
-                                  "agency": (b.get("catalogingInfo") or {}).get("catalogingAgency", ""),
-                                  "fields": "", "note": "not checked"})
-    matches, best = [], -1
-    for row in choice.candidates:
-        if not row["oclc_number"] or (matches and row["score"] < best):
+    matches = []
+    for i, b in enumerate(briefs):
+        info = _info(b)
+        row = {"oclc_number": str(b.get("oclcNumber", "")), "title": b.get("title", ""),
+               "score": brief_score(b, values, extra_agencies), "level": info.get("levelOfCataloging", ""),
+               "agency": info.get("catalogingAgency", ""), "fields": "", "points": "", "note": "not checked"}
+        choice.candidates.append(row)
+        if i >= limit or not row["oclc_number"]:
             continue
         log(f"  checking OCLC record {row['oclc_number']}")
         xml = oclc.marcxml(row["oclc_number"])
@@ -181,27 +242,82 @@ def choose(oclc: OclcClient, kind: str, number: str, log=lambda m: None) -> Choi
             row["note"] = "full record not available"
             continue
         record = parse_record(xml)
-        if not has_number(record, tag, number):
+        if not has_number(record, tag, number, bool(values.get("isbn_10_13"))):
             row["note"] = f"{number} isn't in its {tag} $a"
             continue
+        extra, why = field_points(record, values)
+        row["score"] += extra
+        row["points"] = ", ".join(why)
         row["fields"], row["note"] = len(record), "matches"
-        best = row["score"]
         matches.append((row, xml))
-        if row["score"] >= 80 or len(matches) >= 5:
-            break
     if matches:
-        row, xml = max(matches, key=lambda m: m[0]["fields"])      # max keeps the first of equals
+        most = values.get("tie_break", "most_fields") == "most_fields"
+        row, xml = max(matches, key=lambda m: (m[0]["score"], m[0]["fields"] if most else 0,
+                                               -_oclc_int({"oclcNumber": m[0]["oclc_number"]})))
         row["note"] = "chosen"
         choice.chosen, choice.marcxml = row, xml
+    choice.candidates.sort(key=lambda r: (r["note"] not in ("chosen", "matches"), -r["score"]))
     return choice
 
 
 # ---------------------------------------------------------------- preparing the record for Alma
 
 
+def mnemonic(field: ET.Element) -> str:
+    """A field as MarcEdit shows it, e.g. "=050  \\4$aQA76.73$bL88 2020" (blank indicators as \\)."""
+    ind = "".join("\\" if c == " " else c for c in (field.get("ind1", " ") + field.get("ind2", " ")))
+    return f"={field.get('tag')}  {ind}" + "".join(f"${s.get('code')}{s.text or ''}" for s in field)
+
+
+def parse_mnemonic(line: str) -> tuple[str, str, str, list[tuple[str, str]]] | None:
+    m = re.match(r"^=(\d{3})  (.)(.)(\$.*)\Z", line.strip("\r\n"), re.S)
+    if not m:
+        return None
+    subs = [(part[0], part[1:]) for part in m.group(4).split("$")[1:] if part]
+    ind = lambda c: " " if c in ("\\", "#", "_") else c
+    return m.group(1), ind(m.group(2)), ind(m.group(3)), subs
+
+
+def call_number(record: ET.Element, values: dict) -> tuple[ET.Element | None, str]:
+    """The UAL 090 made from the record's 050 or 055 (the rules' sources, in order) with the rules'
+    find-and-replace list, and a note for the page. (None, why) if there's nothing to make it from."""
+    from .oclc_rules import dotnet_to_python
+    source = next((f for tag in values.get("callnumber_sources") or () for f in record.findall(f"datafield[@tag='{tag}']")),
+                  None)
+    if source is None:
+        return None, "no " + " or ".join(values.get("callnumber_sources") or ["050"]) + " to make a call number from"
+    line = mnemonic(source)
+    for row in values.get("callnumber_replacements") or ():
+        find, replace = dotnet_to_python(row.get("find", ""), row.get("replace", ""))
+        line = re.sub(find, replace, line)
+    parsed = parse_mnemonic(line)
+    if parsed is None or not parsed[3]:
+        return None, f"the call number formatting turned {mnemonic(source)} into “{line}”, which isn't a field"
+    tag, ind1, ind2, subs = parsed
+    if tag != "090":
+        ind1 = ind2 = " "
+    f090 = ET.Element("datafield", {"tag": "090", "ind1": ind1, "ind2": ind2})
+    for code, text in subs:
+        ET.SubElement(f090, "subfield", {"code": code}).text = text
+    return f090, f"from {source.get('tag')}"
+
+
+def field_line(field: ET.Element) -> str:
+    ind = (field.get("ind1", " ") + field.get("ind2", " ")).replace(" ", "_")
+    return f"{field.get('tag')} {ind} " + " ".join(f"${s.get('code')} {s.text or ''}" for s in field)
+
+
 def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
-              extra_fields: list[tuple[str, list[tuple[str, str]]]] = (), local_999: str = "ZZZ") -> str:
+              extra_fields: list[tuple[str, list[tuple[str, str]]]] = (), local_999: str = "ZZZ",
+              rules: dict | None = None, cleanup: bool = True, make_call_number: bool = True,
+              report: dict | None = None) -> str:
     """The WorldCat record made ready for Alma, as a non-namespaced <record>.
+
+    rules:  a rules profile's values (oclc_rules.py): its "removals" are removed first (unless
+            cleanup is False), and an 090 is made from the 050/055 with its call number formatting
+            (unless make_call_number is False). Leave out for neither.
+    report: if given, filled with "removed" (lines of the removed fields) and "callnumber" (the
+            090 as a line, or "") and "callnumber_note".
 
     Always: the 001 loses its ocm/ocn/on prefix, 035s with "(OCoLC)ocm..." numbers are dropped,
     035 subfields are put in $9 $a $z order and duplicates removed, and fields are sorted by tag.
@@ -212,6 +328,14 @@ def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
     extra_fields: more local fields (tag, subfields) to add, e.g. the eBook tool's 911/998.
     """
     record = parse_record(marcxml)
+    report = report if report is not None else {}
+    report.update({"removed": [], "callnumber": "", "callnumber_note": ""})
+    if rules and cleanup:
+        removals = [fr.FieldRule.from_row(r) for r in rules.get("removals") or ()]
+        for f in list(record):
+            if f.tag == "datafield" and any(r.matches(f) for r in removals):
+                record.remove(f)
+                report["removed"].append(field_line(f))
     seen_035 = set()
     for f in list(record):
         tag = f.get("tag")
@@ -264,6 +388,14 @@ def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
         add("999", [("a", local_999)])
     for tag, subs in extra_fields:
         add(tag, subs)
+    if rules and make_call_number:
+        f090, note = call_number(record, rules)
+        report["callnumber_note"] = note
+        if f090 is not None:
+            for old in record.findall("datafield[@tag='090']"):
+                record.remove(old)
+            record.append(f090)
+            report["callnumber"] = field_line(f090)
 
     children = sorted(list(record), key=lambda el: "0000" if el.tag == "leader" else el.get("tag", "ZZZZ"))
     for el in list(record):
