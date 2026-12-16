@@ -43,7 +43,8 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
         return params, None, clean_files, {"_": NOT_ALLOWED}
     if not tool.available(settings):
         return params, None, clean_files, {"_": tool.paused}
-    for f in tool.fields:
+    fields = tool.form_fields(settings)
+    for f in fields:
         if f.type == "file":
             path = files.get(f.name)
             if path is None:
@@ -80,7 +81,7 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
         if environment not in environments:
             errors[ENVIRONMENT_FIELD_NAME] = (f"You can't use {ENVIRONMENT_LABELS.get(environment, environment)}. "
                                               "No API key is set up for it.")
-    allowed = {f.name for f in tool.fields} | ({ENVIRONMENT_FIELD_NAME} if not tool.requires_production else set())
+    allowed = {f.name for f in fields} | ({ENVIRONMENT_FIELD_NAME} if not tool.requires_production else set())
     unknown = set(values) - allowed
     for name in unknown:
         errors[name] = "Unknown field."
@@ -161,7 +162,7 @@ def describe(settings: Settings, user: str) -> dict:
         "keys_configured": {e: bool(settings.keys.get(e)) for e in environments},
         "oclc_configured": settings.oclc_configured,
         "key_checks": {e: c for e, c in latest(settings).items() if e in environments},
-        "tools": [t.manifest(environments) for t in tools],
+        "tools": [t.manifest(environments, settings) for t in tools],
     }
 
 
@@ -204,6 +205,47 @@ def users_command(settings: Settings, args) -> int:
     return code
 
 
+def rules_command(settings: Settings, args) -> int:
+    """The rules subcommand (see rules.py). Prints JSON: the rules for show, else {"message"} or
+    {"error"} / {"errors": {...}}."""
+    from . import rules
+    actor = args.user or getpass.getuser()
+    code = EXIT_OK
+    if not settings.allowed(actor):
+        out, code = {"error": NOT_ALLOWED}, EXIT_INPUT
+    elif args.action == "show":
+        out = rules.show(settings)
+    else:
+        try:
+            a = args.args
+            need = {"save": 2, "copy": 3, "delete": 2, "default": 2, "restore": 2}[args.action]
+            if len(a) != need:
+                raise rules.RulesError(f"rules {args.action} needs {need} names after it.")
+            if args.action == "save":
+                try:
+                    raw = json.loads(Path(args.values_file).read_text(encoding="utf-8")) if args.values_file else {}
+                except (OSError, ValueError):
+                    raise rules.RulesError("The values couldn't be read.") from None
+                message = rules.save_profile(settings, actor, a[0], a[1], raw, args.base_version)
+            elif args.action == "copy":
+                message = rules.copy_profile(settings, actor, a[0], a[1], a[2], args.base_version)
+            elif args.action == "delete":
+                message = rules.delete_profile(settings, actor, a[0], a[1], args.base_version)
+            elif args.action == "default":
+                message = rules.set_default(settings, actor, a[0], a[1], args.base_version)
+            else:
+                if not a[1].isdigit():
+                    raise rules.RulesError("Give the version number to restore.")
+                message = rules.restore(settings, actor, a[0], int(a[1]), args.base_version)
+            out = {"message": message}
+        except rules.RulesInvalid as e:
+            out, code = {"errors": e.errors}, EXIT_INPUT
+        except rules.RulesError as e:
+            out, code = {"error": str(e)}, EXIT_INPUT
+    print(json.dumps(out, ensure_ascii=False))
+    return code
+
+
 # ---------------------------------------------------------------- terminal output
 
 
@@ -233,9 +275,9 @@ def print_result(run: Run, step: str = "run") -> None:
         print(f"\n{a['label']}:\n  {a['confirm']}\n  To do it: python -m alma_tools run {run.name} --step {a['name']}")
 
 
-def tool_parser(sub, tool: Tool) -> None:
+def tool_parser(sub, tool: Tool, settings: Settings | None) -> None:
     p = sub.add_parser(tool.slug, help=tool.summary, description=tool.description)
-    for f in tool.fields:
+    for f in (tool.form_fields(settings) if settings else tool.fields):
         opt = "--" + f.name.replace("_", "-")
         if f.type == "checkbox":
             p.add_argument(opt, dest=f.name, action="store_true", help=f.help or f.label)
@@ -255,6 +297,10 @@ def tool_parser(sub, tool: Tool) -> None:
 
 def main(argv=None) -> int:
     tools = all_tools()
+    try:
+        settings, settings_error = load_settings(), None
+    except ConfigError as e:
+        settings, settings_error = None, e
     parser = argparse.ArgumentParser(prog="python -m alma_tools", description="Alma Tools")
     parser.add_argument("--version", action="version", version=f"Alma Tools {__version__}")
     sub = parser.add_subparsers(dest="command")
@@ -275,6 +321,15 @@ def main(argv=None) -> int:
     p.add_argument("--user", default=None, help="who is making the change (default: your login name)")
     p.add_argument("--json", action="store_true", help="(web pages) print the result as JSON")
 
+    p = sub.add_parser("rules", help="show or change the rules on the Rules page (JSON)")
+    p.add_argument("action", choices=["show", "save", "copy", "delete", "default", "restore"])
+    p.add_argument("args", nargs="*", help="AREA PROFILE (save, delete, default), AREA PROFILE NEW_NAME (copy), "
+                                            "AREA VERSION (restore)")
+    p.add_argument("--values-file", default=None, help="save: a JSON file with the profile's values")
+    p.add_argument("--base-version", type=int, default=None,
+                   help="the rules version the change is based on; refused if someone saved since")
+    p.add_argument("--user", default=None)
+
     p = sub.add_parser("check-keys", help="ask Alma which environment each configured key belongs to")
     p.add_argument("--json", action="store_true", help="(web pages) print the results as JSON")
 
@@ -284,13 +339,11 @@ def main(argv=None) -> int:
     p.add_argument("--user", default=None)
 
     for tool in tools.values():
-        tool_parser(sub, tool)
+        tool_parser(sub, tool, settings)
 
     args = parser.parse_args(argv)
-    try:
-        settings = load_settings()
-    except ConfigError as e:
-        print(e, file=sys.stderr)
+    if settings is None:
+        print(settings_error, file=sys.stderr)
         return EXIT_ERROR
 
     if args.command is None:
@@ -307,6 +360,9 @@ def main(argv=None) -> int:
 
     if args.command == "users":
         return users_command(settings, args)
+
+    if args.command == "rules":
+        return rules_command(settings, args)
 
     if args.command == "check-keys":
         results = [check_key(settings, e) for e in ("sandbox", "production") if settings.keys.get(e)]
@@ -346,7 +402,7 @@ def main(argv=None) -> int:
     tool = tools[args.command]
     user = args.user or getpass.getuser()
     values, files = {}, {}
-    for f in tool.fields:
+    for f in tool.form_fields(settings):
         v = getattr(args, f.name)
         if f.type == "file":
             if v:
