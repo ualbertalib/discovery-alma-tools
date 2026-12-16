@@ -68,7 +68,7 @@ function h($s): string
 /**
  * Set up the request: time zone, session, form token and the signed-in user.
  * Stops with 403 if nobody is signed in or the user isn't an owner (ALMA_OWNERS) or on the Users page (Python
- * decides, see Settings.allowed). Every page calls this first.
+ * decides, see Settings.allowed; with ALMA_ACCESS=ad anyone Apache signed in is allowed). Every page calls this first.
  *
  * @return string The signed-in username.
  */
@@ -88,9 +88,14 @@ function start(): string
     if ($user === '' && PHP_SAPI === 'cli-server') {
         $user = (string)cfg('dev_user');   // only PHP's own test server (`php -S`), never Apache
     }
-    if ($user === '' || !manifest($user)['allowed']) {
+    if ($user === '') {
         http_response_code(403);
-        exit('Not signed in, or not on the list of Alma Tools users. Ask an Alma Tools admin to add you.');
+        exit('Not signed in: the web server didn\'t pass a username to Alma Tools.');
+    }
+    if (!manifest($user)['allowed']) {
+        http_response_code(403);
+        exit('You\'re signed in as ' . h($user) . ', but that name isn\'t on the list of Alma Tools users. '
+            . 'Ask an Alma Tools admin to add you (exactly as shown here).');
     }
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
@@ -486,8 +491,8 @@ function page_start(string $title, string $user, string $head = '', string $env 
     </details>
     <a class="navlink" href="rules.php">Rules</a>
     <a class="navlink" href="keys.php">API keys</a>
-    <a class="navlink" href="users.php">Users</a>
-    <details class="menu"><summary>Help</summary>
+<?php if ((manifest($user)['access'] ?? 'list') !== 'ad'): ?>    <a class="navlink" href="users.php">Users</a>
+<?php endif; ?>    <details class="menu"><summary>Help</summary>
       <ul>
 <?php foreach (DOCS as $doc => [$label]): ?>        <li><a href="help.php?doc=<?= h($doc) ?>"><?= h($label) ?></a></li>
 <?php endforeach; ?>

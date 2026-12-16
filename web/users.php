@@ -45,7 +45,11 @@ function user_button(string $do, string $name, string $role, string $label, bool
 }
 
 page_start('Users', $user);
+if (($data['access'] ?? '') === 'ad'):
 ?>
+<h1>Users</h1>
+<div class="box"><?= h((string)$data['error']) ?></div>
+<?php page_end(); exit; endif; ?>
 <h1>Users</h1>
 <p class="muted">Everyone listed here can use Alma Tools. <strong>Admins</strong> can add people, make them admins
   and remove them. <strong>Owners</strong> are set by the server administrator and can't be changed here.

@@ -25,6 +25,8 @@ The **Users** page lists everyone who can use Alma Tools, at one of three levels
 
 Nobody can change their own access. Every change is recorded with who made it. To give a colleague access, ask any admin; type their campus username exactly as sign-in shows it (for example their CCID).
 
+If the server uses an Active Directory group for Alma Tools, there's no Users page: everyone in the group can use Alma Tools, and IT adds or removes people in the group.
+
 ## Tools that change Alma
 
 Tools marked **can change Alma** never save straight away:

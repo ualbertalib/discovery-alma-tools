@@ -6,6 +6,10 @@
             owners and themselves.
     user    Added on the Users page. Can use the tools.
 
+None of this is used with ALMA_ACCESS=ad (config.py): then an Active Directory group in Apache
+decides who gets in, and the Users page is switched off (its list is kept, unused, in case
+the setting is changed back).
+
 Admins and users are kept in <runs>/users.json, next to the run folders (the web server can
 already write there). Every change is checked here, not in PHP, and written to the audit log.
 

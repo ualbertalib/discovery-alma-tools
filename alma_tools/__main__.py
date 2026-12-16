@@ -31,6 +31,8 @@ from .runs import STEP_RE, Run, audit, create_run, open_run
 EXIT_OK, EXIT_FAILED, EXIT_ERROR, EXIT_INPUT = 0, 1, 2, 3
 NO_KEYS = "No Alma API key is set up yet. Ask the administrator to add one to the project's .env file."
 NOT_ALLOWED = "You are not on the list of Alma Tools users. Ask an Alma Tools admin to add you on the Users page."
+AD_MANAGES = ("Who may use Alma Tools is decided by an Active Directory group on this server (ALMA_ACCESS=ad), so the "
+              "Users page is switched off. Ask your IT administrator to add or remove people in the group.")
 
 
 # ---------------------------------------------------------------- shared steps
@@ -157,6 +159,7 @@ def describe(settings: Settings, user: str) -> dict:
     return {
         "version": __version__,
         "allowed": allowed,
+        "access": settings.access,
         "role": role(settings, user),
         "environments": environments,
         "keys_configured": {e: bool(settings.keys.get(e)) for e in environments},
@@ -182,6 +185,8 @@ def users_command(settings: Settings, args) -> int:
     actor = args.user or getpass.getuser()
     if not settings.allowed(actor):
         out, code = {"error": NOT_ALLOWED}, EXIT_INPUT
+    elif settings.access == "ad":
+        out, code = {"error": AD_MANAGES, "access": "ad"}, EXIT_INPUT
     elif args.action == "list":
         out, code = {"users": users.list_users(settings), "can_manage": users.can_manage(settings, actor)}, EXIT_OK
     else:
