@@ -5,7 +5,8 @@ Rewrite of "Alma Automation/Title Change/titlechange_github.py". For each row:
                   "Continued by" link to the new title
   new title:      a 780 "Continues" link to the previous title
 The links get $t (245 $a), $x (022 $a), and $w (LCCN from 010 $a as "(DLC)...", the OCLC number
-from 035 $a, any 035 $w). NLM-only additions are options, off by default.
+from 035 $a, any 035 $w). NLM-only additions (988, 995, NLM UIs) are in the code but not offered:
+the UAL cataloger asked for none of NLM's local steps (2026-12-16).
 
 Left out from NLM's script: copying 76X-78X fields from the previous record to the new one (and
 the "Archive begins" column it used). As written it never ran (it matched on $a instead of $t),
@@ -18,7 +19,7 @@ from xml.etree import ElementTree as ET
 from .. import marcedit as me
 from .. import serials
 from ..batch import BatchTool, Book, Column, Skip
-from ..registry import Context, Field
+from ..registry import Context
 
 
 def link_subfields(source: ET.Element, nlm_ui: bool) -> list[tuple[str, str]]:
@@ -67,13 +68,7 @@ class TitleChange(BatchTool):
     columns = [Column("previous_mms", "Previous title MMS ID", aliases=("Previous MMS ID",)),
                Column("new_mms", "New title MMS ID", aliases=("New MMS ID",)),
                Column("ceased", "Ceased date", required=False)]
-    option_fields = (
-        Field("nlm_ui", "Add NLM UIs to the links: $w (DNLM)… from 035 $9 (NLM practice)", "checkbox",
-              required=False),
-        Field("add_988", "Add NLM's 988 (new title's NLM UI and today's date) to the previous title", "checkbox",
-              required=False),
-        Field("stamp_995", "Stamp NLM's 995 review date on the previous title", "checkbox", required=False),
-    )
+    option_fields = ()       # NLM's local steps aren't offered (UAL cataloger, 2026-12-16)
 
     def edit_row(self, ctx: Context, book: Book, row: dict) -> str:
         if row["previous_mms"] == row["new_mms"]:

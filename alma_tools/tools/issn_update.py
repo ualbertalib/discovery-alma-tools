@@ -1,13 +1,13 @@
 """ISSN Update: rebuild a serial's 022 (ISSN) fields from a spreadsheet.
 
 Rewrite of "Alma Automation/ISSN Update/ISSN_Update_github.py". The record's format
-(electronic if 006/00 is 'm' or 337 $a is "computer") decides which ISSN is the main one:
+(electronic if 006/00 is 'm', 008/23 is 'o' or 337 $a is "computer") decides which ISSN is the main one:
   first 022:  $a main ISSN, $l linking ISSN, $2 kept from the old 022
   second 022: $a the other format's ISSN
 Differences from NLM's script:
-  - Records are found by MMS ID. Finding them by NLM UI (035 $9) is an option.
-  - NLM's format codes (022 $9 EY/PY/PN/EN and $7 "(Electronic)"/"(Print)"), the 995 stamp and
-    the "[updated]" clean-up of 260 $b are options, off by default.
+  - Records are found by MMS ID. NLM's local steps (finding records by NLM UI, the 022 $9/$7
+    format codes, the 995 stamp, the "[updated]" clean-up of 260 $b) are still in the code but
+    not offered: the UAL cataloger asked for none of them (2026-12-16).
   - A Linking ISSN in the spreadsheet is used for $l (NLM's script ignored it whenever the record
     already had a 022, and used it *instead of* the print/electronic ISSNs when it had none).
   - ISSNs are checked to look like ISSNs (1234-567X) before anything is changed.
@@ -19,13 +19,16 @@ from xml.etree import ElementTree as ET
 from .. import marcedit as me
 from .. import serials
 from ..batch import BatchTool, Book, Column, Skip
-from ..registry import Context, Field
+from ..registry import Context
 
 ISSN_RE = re.compile(r"^\d{4}-\d{3}[\dX]$")
 
 
 def is_electronic(record: ET.Element) -> bool:
+    """006/00 m, 008/23 o (form of item: online; added for UAL, 2026-12-16), or 337 $a computer."""
     if me.get_control(record, "006").startswith("m"):
+        return True
+    if me.get_control(record, "008")[23:24] == "o":
         return True
     return any(v.strip().lower() == "computer" for v in me.sub_values(record, "337", "a"))
 
@@ -68,21 +71,16 @@ class IssnUpdate(BatchTool):
     paused = serials.SERIALS_PAUSED
     name = "ISSN Update"
     summary = "Rebuild serial records' 022 ISSN fields from a spreadsheet of print, electronic and linking ISSNs."
-    description = ("For each row: works out whether the record is electronic (006/00 'm' or 337 “computer”) or "
+    description = ("For each row: works out whether the record is electronic (006/00 'm', 008/23 'o' or 337 "
+                   "“computer”) or "
                    "print, then replaces its 022 fields: the first has that format's ISSN in $a and the linking "
                    "ISSN in $l; the second has the other format's ISSN. You see every change before anything "
                    "is saved.")
     columns = [Column("mms_id", "MMS ID", required=False), Column("nlm_ui", "NLM UI", required=False),
                Column("print", "Print ISSN", required=False), Column("electronic", "Electronic ISSN", required=False),
                Column("linking", "Linking ISSN", required=False), Column("title", "Title", required=False)]
-    template_note = "Give an MMS ID (or an NLM UI, with the NLM UI option). Title is only for your reference."
-    option_fields = (
-        Field("by_nlm_ui", "Find records by NLM UI (035 $9) instead of MMS ID (NLM practice)", "checkbox",
-              required=False),
-        Field("nlm_codes", "Add NLM's format codes to 022 ($9 EY/PY/PN/EN and $7)", "checkbox", required=False),
-        Field("stamp_995", "Stamp NLM's 995 review date (adds a 995 if there is none)", "checkbox", required=False),
-        Field("clean_260", "Remove “[updated]” from 260 $b (NLM clean-up)", "checkbox", required=False),
-    )
+    template_note = "Give an MMS ID. Title is only for your reference."
+    option_fields = ()       # NLM's local steps aren't offered (UAL cataloger, 2026-12-16)
 
     def row_ids(self, row: dict) -> str:
         return row["mms_id"] or (f"NLM UI {row['nlm_ui']}" if row["nlm_ui"] else "")

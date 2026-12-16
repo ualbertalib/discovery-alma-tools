@@ -2,12 +2,13 @@
 
 Rewrite of "Alma Automation/Ceased Title/ceasedtitle2_github.py". For each row:
 008/06 'd' and 008/11-14 the ceased year, close the 260/264 date range, add "ceased with"
-to the 362. NLM's MEDLINE check and 995 review stamp are options, off by default.
+to the 362. NLM's MEDLINE check and 995 review stamp are in the code but not offered (UAL
+cataloger, 2026-12-16).
 """
 
 from .. import serials
 from ..batch import BatchTool, Book, Column, Skip
-from ..registry import Context, Field
+from ..registry import Context
 
 
 class CeasedTitle(BatchTool):
@@ -20,12 +21,7 @@ class CeasedTitle(BatchTool):
                    "(or adds a 362). You see every change before anything is saved.")
     columns = [Column("mms_id", "MMS ID"), Column("ceased", "Ceased date", aliases=("Ceased",))]
     template_note = "Ceased date is how the last issue is described, e.g. “v.50, no. 4 (Dec. 2024)”."
-    option_fields = (
-        Field("skip_medline", "Skip titles currently indexed in MEDLINE/PubMed (NLM practice)", "checkbox",
-              required=False, help="Leaves records with 510 $a MEDLINE or PubMed and $9 1 alone."),
-        Field("stamp_995", "Stamp NLM's 995 review date", "checkbox", required=False,
-              help="Sets 995 $d to today's date in records that have a 995 (NLM local field)."),
-    )
+    option_fields = ()       # NLM's local steps aren't offered (UAL cataloger, 2026-12-16)
 
     def edit_row(self, ctx: Context, book: Book, row: dict) -> str:
         if not row["ceased"]:

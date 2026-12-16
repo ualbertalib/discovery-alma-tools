@@ -6,7 +6,8 @@ Rewrite of "Serials Maintenance/Frequency Change Automation/alma_frequency_chang
     the new frequency starts, and the 321s are put in date order
   - a new 310 $a <frequency> $b <effective year>-
   - 008/18 (frequency) and 008/19 (regularity) from the table below
-  - optionally a 515 note for titles published continuously (articles released as they're ready)
+  (NLM's script could also add a 515 note for titles published continuously; UAL doesn't, because
+  frequency notes vary from serial to serial: UAL cataloger, 2026-12-16)
 Added: if the record's 310 already has the new frequency, the 310/321 are left alone, so running
 the same spreadsheet twice doesn't create a second 321.
 """
@@ -19,7 +20,8 @@ from ..batch import BatchTool, Book, Column, Skip
 from ..registry import Context
 from ..serials import SERIALS_PAUSED
 
-# Spreadsheet value (lower case) -> (310 $a text, 008/18 frequency, 008/19 regularity). From NLM's script.
+# Spreadsheet value (lower case) -> (310 $a text, 008/18 frequency, 008/19 regularity). From NLM's script,
+# with semimonthly regular (r) as the UAL cataloger asked (2026-12-16; NLM had irregular, x).
 FREQUENCIES = {
     "annual": ("Annual", "a", "r"),
     "semiannual": ("Semiannual", "f", "r"),
@@ -28,9 +30,9 @@ FREQUENCIES = {
     "six issues a year": ("Six issues a year", "b", "x"),
     "six times a year": ("Six times a year", "b", "x"),
     "monthly": ("Monthly", "m", "r"),
-    "semimonthly": ("Semimonthly", "s", "x"),
-    "twice a month": ("Semimonthly", "s", "x"),
-    "twice per month": ("Semimonthly", "s", "x"),
+    "semimonthly": ("Semimonthly", "s", "r"),
+    "twice a month": ("Semimonthly", "s", "r"),
+    "twice per month": ("Semimonthly", "s", "r"),
     "weekly": ("Weekly", "w", "r"),
     "biweekly": ("Biweekly", "e", "r"),
     "daily": ("Daily", "d", "r"),
@@ -57,8 +59,6 @@ FREQUENCIES = {
     "four issues a year": ("Quarterly", "q", "r"),
     "four times a year": ("Quarterly", "q", "r"),
 }
-NOTE_ANNUAL = "Articles published as they become available and compiled into annual volumes."
-NOTE_OTHER = "Articles published as they become available and compiled into volumes or issues."
 
 
 def closed_range(old_b: str, new_start: int) -> str:
@@ -83,8 +83,7 @@ def _first_year(b: str) -> int:
     return int(first) if first.isdigit() else 999999
 
 
-def change_frequency(record: ET.Element, text: str, year: int, freq: str, reg: str,
-                     continuous: bool, note: str) -> None:
+def change_frequency(record: ET.Element, text: str, year: int, freq: str, reg: str) -> None:
     current = me.first_field(record, "310")
     if current is None or me.sub(current, "a").strip().rstrip(".").lower() != text.lower():
         if current is not None:
@@ -103,31 +102,20 @@ def change_frequency(record: ET.Element, text: str, year: int, freq: str, reg: s
     if len(me.get_control(record, "008")) >= 20:
         me.set_control_bytes(record, "008", 18, freq + reg)
 
-    if continuous:
-        f515 = me.first_field(record, "515")
-        if f515 is None:
-            me.add_field(record, "515", subs=[("a", note)])
-        else:
-            me.set_sub(f515, "a", note)
-
 
 class FrequencyChange(BatchTool):
     slug = "frequency_change"
     paused = SERIALS_PAUSED
     name = "Frequency Change"
     category = "Serials"
-    summary = "Record serials' new publication frequency (310, 321, 008/18-19, 515) from a spreadsheet."
+    summary = "Record serials' new publication frequency (310, 321, 008/18-19) from a spreadsheet."
     description = ("For each row: the current 310 becomes a 321 (former frequency) with its dates closed, a new "
-                   "310 gives the new frequency from the effective year, and 008/18-19 are set to match. If "
-                   "Continuous Publication is “yes”, a 515 note says articles are published as they become "
-                   "available. You see every change before anything is saved. Frequencies understood: "
+                   "310 gives the new frequency from the effective year, and 008/18-19 are set to match. You see every change before anything is saved. Frequencies understood: "
                    + ", ".join(sorted({v[0] for v in FREQUENCIES.values()})) + ".")
     columns = [Column("mms_id", "MMS ID"), Column("frequency", "New Frequency"),
                Column("year", "Effective Year"),
-               Column("continuous", "Continuous Publication", required=False),
-               Column("note", "Note Override", required=False),
                Column("source", "Source URL", required=False)]
-    template_note = "Continuous Publication: yes/no. Note Override replaces the standard 515 text. Source URL is only for your reference."
+    template_note = "Source URL is only for your reference."
 
     def edit_row(self, ctx: Context, book: Book, row: dict) -> str:
         rule = FREQUENCIES.get(" ".join(row["frequency"].lower().split()))
@@ -136,7 +124,5 @@ class FrequencyChange(BatchTool):
         if not re.fullmatch(r"\d{4}", row["year"].strip()):
             raise Skip(f"The effective year “{row['year']}” isn't a 4-digit year.")
         text, freq, reg = rule
-        continuous = row["continuous"].strip().lower() in ("yes", "y", "true", "1", "x")
-        note = row["note"].strip() or (NOTE_ANNUAL if text == "Annual" else NOTE_OTHER)
-        change_frequency(book.record(row["mms_id"]), text, int(row["year"]), freq, reg, continuous, note)
+        change_frequency(book.record(row["mms_id"]), text, int(row["year"]), freq, reg)
         return f"{text} from {row['year']}"

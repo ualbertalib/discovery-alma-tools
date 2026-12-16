@@ -5,8 +5,8 @@ drifted apart; where they differ, the Ceased Title version is used (see the note
 The functions change a <record> element in place. Re-running them on a record that has
 already been changed leaves it alone, so a batch can safely be run twice.
 
-NLM local practice (995 review stamp, MEDLINE check, 988) is here too, but the tools only
-use it when the person ticks the matching option.
+NLM local practice (995 review stamp, MEDLINE check, 988) is here too, but the tools don't
+offer it: the UAL cataloger asked for none of NLM's local steps (2026-12-16).
 """
 
 import datetime
@@ -40,7 +40,8 @@ def cease_008(record: ET.Element, year: str) -> None:
 
 
 def close_260_264(record: ET.Element, year: str) -> None:
-    """Close the open date range in 260/264: $c "2015-" → "2015-2024", "[2015]-" → "[2015]-[2024]",
+    """Close the open date range in 260/264: $c "2015-" → "2015-2024", "[2015]-" → "[2015]-2024"
+    (the closing year isn't bracketed: UAL cataloger, 2026-12-16; NLM wrote "[2015]-[2024]"),
     and $3 "v.1 (2015)- :" → "v.1 (2015)-2024 :".
 
     (NLM's Title Change script changed only $3, and added "-<year> :" even when $3 had no open
@@ -51,7 +52,7 @@ def close_260_264(record: ET.Element, year: str) -> None:
             value = c[0].text.strip()
             m = re.match(r"(\[\d{4}\])\s*-\s*$", value)
             if m:
-                c[0].text = f"{m.group(1)}-[{year}]"
+                c[0].text = f"{m.group(1)}-{year}"
             elif value.endswith("-"):
                 c[0].text = value + year
         s3 = me.subfields(f, "3")
