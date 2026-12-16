@@ -90,3 +90,40 @@ def test_cli(capsys, monkeypatch, s):
     assert "not on the list" in json.loads(capsys.readouterr().out)["error"]
     main(["describe", "--user", "carol"])
     assert json.loads(capsys.readouterr().out)["role"] == "user"
+
+
+# ---------------------------------------------------------------- ALMA_ACCESS=ad: an AD group in Apache decides
+
+
+@pytest.fixture
+def ad(monkeypatch):
+    from alma_tools.config import load_settings
+    monkeypatch.setenv("ALMA_OWNERS", "owner1")
+    monkeypatch.setenv("ALMA_ACCESS", "AD")
+    return load_settings()
+
+
+def test_ad_access_lets_in_anyone_apache_signed_in(ad, capsys):
+    assert ad.access == "ad"
+    assert ad.allowed("carol") and ad.allowed("UALBERTA\\dave") and not ad.allowed("") and not ad.allowed("  ")
+    assert ad.environments_for("carol") == ["sandbox", "production"]
+    assert main(["describe", "--user", "carol"]) == EXIT_OK
+    manifest = json.loads(capsys.readouterr().out)
+    assert manifest["allowed"] and manifest["access"] == "ad" and manifest["tools"]
+
+
+def test_ad_access_switches_the_users_page_off(ad, capsys):
+    for args in (["list"], ["add", "carol", "--role", "user"], ["remove", "carol"]):
+        assert main(["users", *args, "--user", "owner1", "--json"]) == EXIT_INPUT
+        out = json.loads(capsys.readouterr().out)
+        assert out["access"] == "ad" and "Active Directory" in out["error"]
+    assert not (ad.runs_dir / "users.json").exists()
+
+
+def test_list_access_is_the_default_and_unknown_values_are_refused(monkeypatch):
+    from alma_tools.config import ConfigError, load_settings
+    monkeypatch.delenv("ALMA_ACCESS", raising=False)
+    assert load_settings().access == "list" and not load_settings().allowed("carol")
+    monkeypatch.setenv("ALMA_ACCESS", "ldap")
+    with pytest.raises(ConfigError, match="ALMA_ACCESS"):
+        load_settings()

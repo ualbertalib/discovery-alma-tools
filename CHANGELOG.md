@@ -19,7 +19,10 @@ Cataloguers' answers (December 2026) put in place.
 - **Serials tools switched off** until the Serials cataloguers review them; their settled answers are in (no NLM
   options, `[2015]-2024`, 008/23 o is online, semimonthly regular, no 515). Frequency Change's spreadsheet loses the
   Continuous Publication and Note Override columns.
-- `.env`: optional `ALMA_ENABLE_PAUSED_TOOLS=1` for developers only. No other new settings.
+- **Active Directory access:** `ALMA_ACCESS=ad` in `.env` lets in everyone Apache lets through, for when an AD group
+  on the Alma Tools folder decides who gets in; the Users page is then switched off. The default (`list`) is unchanged.
+  The refusal page now shows the name Apache passed.
+- `.env`: optional `ALMA_ACCESS` (`list` or `ad`, default `list`); optional `ALMA_ENABLE_PAUSED_TOOLS=1` for developers only.
 
 ## 0.1.0 (not tagged yet)
 
