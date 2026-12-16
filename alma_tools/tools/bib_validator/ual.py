@@ -21,6 +21,7 @@ from ... import fieldrules as fr
 from ...rules import Area, Column, Setting
 
 MARC_NS = "http://www.loc.gov/MARC21/slim"
+ET.register_namespace("", MARC_NS)       # records are written back without ns0: prefixes
 
 # Groups of NLM checks, found by their messages (the engine's messages are its interface).
 NLM_GROUPS = {
