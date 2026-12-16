@@ -15,6 +15,10 @@ from xml.etree import ElementTree as ET
 
 from . import marcedit as me
 
+# The four serials tools are switched off until the Serials cataloguers have reviewed them
+# (UAL cataloger, 2026-12-11). See registry.Tool.paused.
+SERIALS_PAUSED = ("Switched off for now: the Serials cataloguers will review the serials tools before "
+                  "they are used.")
 
 def extract_year(text: str) -> str | None:
     """The first 4-digit year in e.g. "v.50 no.4 (2024)", or None."""

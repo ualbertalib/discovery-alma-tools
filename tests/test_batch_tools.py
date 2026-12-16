@@ -18,6 +18,14 @@ from alma_tools.tools.issn_update import rebuild_022
 
 from helpers import BASE, mock_conf, new_run, result, run, run_path
 
+
+
+@pytest.fixture(autouse=True)
+def serials_tools_on(monkeypatch):
+    """The serials tools are paused for staff (serials.SERIALS_PAUSED); these tests try them out."""
+    monkeypatch.setenv("ALMA_ENABLE_PAUSED_TOOLS", "1")
+
+
 F008 = "850101c19859999xxumr p       0   a0eng  "      # 40 characters; 008/18-19 = "mr"
 assert len(F008) == 40
 

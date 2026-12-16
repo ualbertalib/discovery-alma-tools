@@ -17,6 +17,7 @@ from xml.etree import ElementTree as ET
 from .. import marcedit as me
 from ..batch import BatchTool, Book, Column, Skip
 from ..registry import Context
+from ..serials import SERIALS_PAUSED
 
 # Spreadsheet value (lower case) -> (310 $a text, 008/18 frequency, 008/19 regularity). From NLM's script.
 FREQUENCIES = {
@@ -112,6 +113,7 @@ def change_frequency(record: ET.Element, text: str, year: int, freq: str, reg: s
 
 class FrequencyChange(BatchTool):
     slug = "frequency_change"
+    paused = SERIALS_PAUSED
     name = "Frequency Change"
     category = "Serials"
     summary = "Record serials' new publication frequency (310, 321, 008/18-19, 515) from a spreadsheet."

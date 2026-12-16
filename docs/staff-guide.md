@@ -37,6 +37,8 @@ Only the person who ran the check can save its changes, and only once. Every sav
 
 ### Spreadsheet tools
 
+**The serials tools (Ceased Title, Title Change, ISSN Update and Frequency Change) are switched off for now**, until the Serials cataloguers have reviewed them; they aren't in the menu. The descriptions below are for when they're switched back on.
+
 Ceased Title, Title Change, ISSN Update and Frequency Change take a spreadsheet (`.xlsx` or `.csv`) with headings in row 1; each tool's page lists the headings it needs (capitals and extra spaces don't matter). The first step reads every record and shows a table of rows (**Will change**, **No change needed**, **Skipped** with the reason, or **Problem**) and every change, and gives you `plan.xlsx` to keep. Saving then works record by record: a record someone changed since the check is skipped, a failure doesn't stop the others, and `results.xlsx` lists what happened to each. Running the same spreadsheet twice doesn't add anything twice.
 
 **MMS IDs in Excel:** format the MMS ID column as **Text** before typing or pasting IDs. Excel keeps only 15 digits of a number, so a long MMS ID stored as a number has already been changed; the tool refuses such a sheet rather than edit the wrong records.

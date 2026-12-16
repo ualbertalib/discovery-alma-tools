@@ -41,6 +41,8 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
     params, errors, clean_files = {}, {}, {}
     if not settings.allowed(user):
         return params, None, clean_files, {"_": NOT_ALLOWED}
+    if not tool.available(settings):
+        return params, None, clean_files, {"_": tool.paused}
     for f in tool.fields:
         if f.type == "file":
             path = files.get(f.name)
@@ -96,6 +98,8 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
     problem = None
     if not settings.allowed(user):
         problem = NOT_ALLOWED
+    elif not tool.available(settings):
+        problem = tool.paused
     elif not STEP_RE.match(step):
         problem = f"'{step}' is not a step name."
     elif tool.requires_production and not {"sandbox", "production"} <= set(settings.environments_for(user)):
@@ -145,7 +149,7 @@ def describe(settings: Settings, user: str) -> dict:
     environments = settings.environments_for(user)
     allowed = settings.allowed(user)
     visible = [t for t in all_tools().values()
-               if allowed and (not t.requires_production or {"sandbox", "production"} <= set(environments))]
+               if allowed and t.available(settings) and (not t.requires_production or {"sandbox", "production"} <= set(environments))]
     tools = sorted(visible, key=lambda t: (
         CATEGORY_ORDER.index(t.category) if t.category in CATEGORY_ORDER else 99, t.name))
     from .users import role

@@ -188,6 +188,11 @@ class Tool:
                                   # and no environment choice: the tool decides which environments it uses
     writes_to_alma = False
     actions: tuple[str, ...] = ()     # method names that can be offered as buttons after the run
+    paused = ""          # if set, why the tool is switched off: it's hidden and refuses to run, unless
+                         # ALMA_ENABLE_PAUSED_TOOLS=1 (developers trying it out). The code stays as it is.
+
+    def available(self, settings: Settings) -> bool:
+        return not self.paused or settings.enable_paused
 
     def run(self, ctx: Context) -> Result:
         raise NotImplementedError

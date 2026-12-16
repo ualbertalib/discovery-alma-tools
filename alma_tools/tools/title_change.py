@@ -57,6 +57,7 @@ def has_link(record: ET.Element, tag: str, subs: list[tuple[str, str]]) -> bool:
 
 class TitleChange(BatchTool):
     slug = "title_change"
+    paused = serials.SERIALS_PAUSED
     name = "Title Change"
     summary = "Link a serial's previous and new title records (780/785) and cease the previous one."
     description = ("For each row: the previous title gets a 785 “Continued by” link to the new title and, if "

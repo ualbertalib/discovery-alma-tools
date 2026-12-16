@@ -65,6 +65,7 @@ def remove_updated_from_260(record: ET.Element) -> None:
 
 class IssnUpdate(BatchTool):
     slug = "issn_update"
+    paused = serials.SERIALS_PAUSED
     name = "ISSN Update"
     summary = "Rebuild serial records' 022 ISSN fields from a spreadsheet of print, electronic and linking ISSNs."
     description = ("For each row: works out whether the record is electronic (006/00 'm' or 337 “computer”) or "

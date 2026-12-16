@@ -387,3 +387,26 @@ def test_version_is_reported(capsys):
     assert capsys.readouterr().out.strip() == f"Alma Tools {__version__}"
     main(["describe", "--user", "alice"])
     assert json.loads(capsys.readouterr().out)["version"] == __version__
+
+
+# ---------------------------------------------------------------- paused tools
+
+
+SERIALS = {"ceased_title", "title_change", "issn_update", "frequency_change"}
+
+
+def test_serials_tools_are_paused_hidden_and_refuse_to_run(settings, capsys, tmp_path):
+    from alma_tools.__main__ import describe
+    shown = {t["slug"] for t in describe(settings, "alice")["tools"]}
+    assert not SERIALS & shown and "bib_validator" in shown
+    sheet = tmp_path / "s.csv"
+    sheet.write_text("MMS ID,Ceased date\n99100001,2024\n")
+    assert main(["new", "ceased_title", "--user", "alice", "--file", f"spreadsheet={sheet}"]) == EXIT_INPUT
+    assert "Serials cataloguers" in json.loads(capsys.readouterr().out)["errors"]["_"]
+
+
+def test_paused_tools_can_be_switched_on_for_developers(monkeypatch):
+    from alma_tools.__main__ import describe
+    monkeypatch.setenv("ALMA_ENABLE_PAUSED_TOOLS", "1")
+    shown = {t["slug"] for t in describe(load_settings(), "alice")["tools"]}
+    assert SERIALS <= shown
