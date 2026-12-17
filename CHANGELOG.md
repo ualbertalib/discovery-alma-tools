@@ -4,6 +4,19 @@ Alma Tools releases (`alma_tools/` and `web/`). NLM's original scripts in the ot
 Each release is a git tag (`v0.1.0`); the server installs a tag with `requirements.lock` (see docs/server-installation.md).
 An entry says when `.env` needs a new or changed setting.
 
+## 0.1.2 (2026-12-17)
+
+- **One Alma environment per server.** UAL runs a test server (`https://lsp-test.library.ualberta.ca/alma-tools`,
+  Sandbox) and a production server (`https://lsp.library.ualberta.ca/alma-tools`, Production). Each `.env` has only its
+  own key; Alma Tools refuses to start if both are set. No form asks for the environment any more, so nobody can change
+  the wrong one, and the production server's header is red on every page.
+- **Removed:** Copy Bib to Sandbox, Copy Authority to Sandbox and Copy Authority to Production. They need both keys on
+  one server.
+- `ALMA_REGION` now defaults to `ca` (UAL's Alma is hosted in Canada).
+- The terminal's `--environment` option is gone; a run uses the server's environment.
+- `.env`: **on the production server, remove `ALMA_SANDBOX_KEY`; on the test server, remove `ALMA_PRODUCTION_KEY`.**
+  Set `ALMA_REGION=ca` if it isn't already.
+
 ## 0.1.1 (2026-12-17)
 
 - **Active Directory access:** `ALMA_ACCESS=ad` in `.env` lets in everyone Apache lets through, for when an AD group

@@ -398,13 +398,12 @@ function downloadable(string $f): bool
  * @param string $user  Signed-in user.
  * @param string $head  Extra HTML for <head>, e.g. the auto-refresh while a run is going.
  * @param string $env   Which Alma data the page shows or changes, for the banner under the header:
- *                      "sandbox", "production", "choose" (a form whose environment field decides),
- *                      "copy:<from>:<to>" (a tool that reads one environment and writes the other),
- *                      or "" (no Alma data: no banner).
+ *                      "sandbox", "production", or "" (no Alma data: no banner). The header is red on
+ *                      every page of the production server, banner or not.
  */
 function page_start(string $title, string $user, string $head = '', string $env = ''): void
 {
-    $production = $env === 'production' || (str_starts_with($env, 'copy:') && str_contains($env, 'production'));
+    $production = $env === 'production' || (manifest($user)['environments'][0] ?? '') === 'production';
     ?><!doctype html>
 <html lang="en">
 <head>
@@ -459,10 +458,6 @@ function page_start(string $title, string $user, string $head = '', string $env 
   .envbanner.sandbox { background:#fff4ce; border-color:#e0c04a; color:#5c4400; }
   .envbanner.production { background:var(--bad); border-color:#8a1a12; color:#fff; }
   /* On a form with an environment choice, show the banner (and header colour) for the option chosen. */
-  body:has(#f_environment option[value=production]:checked) .envbanner.sandbox { display:none; }
-  body:not(:has(#f_environment option[value=production]:checked)) .envbanner.choose.production { display:none; }
-  body:has(#f_environment option[value=production]:checked) header { background:var(--bad); border-color:var(--bad); }
-  body:has(#f_environment option[value=production]:checked) header :is(a, .muted, summary) { color:#fff; }
   .env { font-size:12px; font-weight:700; border-radius:4px; padding:1px 6px; white-space:nowrap; }
   .env.production { background:var(--bad); color:#fff; } .env.sandbox { background:#fff4ce; color:#5c4400; border:1px solid #e0c04a; }
   article.doc table { margin:10px 0 16px; font-size:14px; } article.doc th { background:var(--soft); }
@@ -509,7 +504,7 @@ function page_start(string $title, string $user, string $head = '', string $env 
 /**
  * The stripe under the header saying which Alma data the page shows or changes. See page_start().
  *
- * @param string $env "sandbox", "production", "choose", "copy:<from>:<to>" or "".
+ * @param string $env "sandbox", "production" or "".
  * @return string HTML.
  */
 function env_banner(string $env): string
@@ -523,15 +518,6 @@ function env_banner(string $env): string
     }
     if ($env === 'production') {
         return sprintf($production, '', $productionText);
-    }
-    if ($env === 'choose') {   // both are printed; CSS shows the one for the option chosen in the form
-        return sprintf($sandbox, ' choose', $sandboxText) . "\n" . sprintf($production, ' choose', $productionText);
-    }
-    if (str_starts_with($env, 'copy:')) {
-        [, $from, $to] = array_pad(explode(':', $env), 3, '');
-        $text = 'This tool reads Alma ' . h(ucfirst($from)) . ' data and writes to Alma ' . h(ucfirst($to)) . '.'
-            . ($to === 'production' ? ' Changes affect the real catalogue.' : ' Production records are not changed.');
-        return sprintf($production, '', $text);
     }
     return '';
 }
@@ -551,16 +537,13 @@ function tool_name(string $user, array $info): string
 }
 
 /**
- * The banner setting (see page_start) for a run: copy tools say both directions.
+ * The banner setting (see page_start) for a run: the environment it used.
  *
  * @param array|null $tool The tool's manifest entry, or null.
  * @param array      $info The run's run.json.
  */
 function run_env(?array $tool, array $info): string
 {
-    if (!empty($tool['copies'])) {
-        return 'copy:' . $tool['copies'][0] . ':' . $tool['copies'][1];
-    }
     return (string)($info['environment'] ?? '');
 }
 
@@ -571,15 +554,7 @@ function run_env(?array $tool, array $info): string
  */
 function tool_env(array $tool): string
 {
-    if (!empty($tool['copies'])) {
-        return 'copy:' . $tool['copies'][0] . ':' . $tool['copies'][1];
-    }
-    foreach ($tool['fields'] as $f) {
-        if ($f['name'] === 'environment') {   // one choice: that environment; several: the one chosen
-            return count($f['choices']) > 1 ? 'choose' : (string)($f['choices'][0][0] ?? '');
-        }
-    }
-    return '';
+    return (string)($tool['environment'] ?? '');   // the server's environment, for tools that use Alma
 }
 
 /** Print the end of a page. */

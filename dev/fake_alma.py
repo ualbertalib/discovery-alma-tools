@@ -13,9 +13,9 @@ Records:
     MMS ID 990000000000001 ... 990000000000120   the Bib Validator's test records
     MMS ID 990000000000201 ... 990000000000204   serials, for Ceased Title, Title Change, ISSN Update and
                                                  Frequency Change (see dev/samples/)
-    MMS ID 990000000000001 has a holding with two items and a portfolio (Copy Bib to Sandbox)
+    MMS ID 990000000000001 has a holding with two items and a portfolio
     MMS ID 990000000000999                       answers "not found"
-    Authority 9810000000001                      Osler, William (Copy Authority tools)
+    Authority 9810000000001                      Osler, William
     Set 9000001                                  a bib set with the first 25 records (Batch Alma Sets)
     Libraries HSS and BSJ, each with locations stacks and ref; material types BOOK and SCORE; item
     policy NOLOAN; item barcodes 31621000000001 and ...002 are in use (OCLC to Alma holdings and items)

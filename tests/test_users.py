@@ -106,7 +106,7 @@ def ad(monkeypatch):
 def test_ad_access_lets_in_anyone_apache_signed_in(ad, capsys):
     assert ad.access == "ad"
     assert ad.allowed("carol") and ad.allowed("UALBERTA\\dave") and not ad.allowed("") and not ad.allowed("  ")
-    assert ad.environments_for("carol") == ["sandbox", "production"]
+    assert ad.environments_for("carol") == ["sandbox"]
     assert main(["describe", "--user", "carol"]) == EXIT_OK
     manifest = json.loads(capsys.readouterr().out)
     assert manifest["allowed"] and manifest["access"] == "ad" and manifest["tools"]

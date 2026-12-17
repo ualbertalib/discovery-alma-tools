@@ -21,9 +21,9 @@ $m = manifest($user);
 page_start('API keys', $user);
 ?>
 <h1>API keys</h1>
-<p class="muted">Alma is asked which environment each key belongs to, and runs stop if it doesn't match.
-  A successful check is reused for a while; a changed key is checked again straight away.
-  Production is only offered once its key is set.</p>
+<p class="muted">This server has one Alma key, for one environment: the test server works on the Sandbox and
+  the production server on Production. Alma is asked which environment the key belongs to, and runs stop if it
+  doesn't match. A successful check is reused for a while; a changed key is checked again straight away.</p>
 <?php if (!array_filter($m['keys_configured'])): ?>
 <div class="box warn"><span class="warn-text">No Alma API key is set up yet.</span>
   Tools that talk to Alma will stop with a message until the administrator adds one to the project's <code>.env</code> file.</div>

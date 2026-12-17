@@ -3,13 +3,15 @@
 Real environment variables win over .env, so tests and the server can override
 anything. Only this Python package reads the API keys; the PHP pages never do.
 
-    ALMA_REGION            na, eu, ap, ca or cn (default na)
-    ALMA_SANDBOX_KEY       API key for the Alma sandbox
-    ALMA_PRODUCTION_KEY    API key for Alma production
+    ALMA_REGION            ca, na, eu, ap or cn (default ca: UAL is hosted in Canada)
+    ALMA_SANDBOX_KEY       API key for the Alma sandbox: on the test server only
+    ALMA_PRODUCTION_KEY    API key for Alma production: on the production server only. Setting both
+                           is refused: each server works on one environment, so nobody can pick
+                           the wrong one (decided 2026-12-17)
     ALMA_OWNERS            comma-separated usernames of the owners: they can always use Alma Tools
                            and manage its users. Everyone else is added on the Users page (users.py).
                            Nobody listed and nobody added = nobody gets in. Everyone who may use
-                           Alma Tools may use every environment that has a key
+                           Alma Tools uses the server's environment
     ALMA_ACCESS            who gets in: "list" (default) = the owners and the Users page, as above;
                            "ad" = everyone Apache lets through, because an Active Directory group on
                            the Alma Tools folder decides (Apache's Require ldap-group). Set "ad" only
@@ -61,7 +63,7 @@ def read_env_file(path: Path) -> dict[str, str]:
 
 @dataclass
 class Settings:
-    region: str = "na"
+    region: str = "ca"
     keys: dict[str, str] = field(default_factory=dict)        # environment -> API key ("" if not set)
     owners: frozenset[str] = frozenset()
     runs_dir: Path = PROJECT_DIR / "runs"
@@ -94,8 +96,8 @@ class Settings:
         return role(self, user) is not None
 
     def environments_for(self, user: str) -> list[str]:
-        """The environments this user may choose: none if not listed; otherwise every environment
-        whose key is set, Sandbox first. The first one is the default."""
+        """The server's environment, as a list: [] if this user may not use Alma Tools or no key is
+        set; otherwise the one environment whose key is set (load_settings refuses both)."""
         if not self.allowed(user):
             return []
         return [e for e in ENVIRONMENTS if self.keys.get(e)]
@@ -113,7 +115,12 @@ def load_settings(env_file: Path | None = None) -> Settings:
     values = read_env_file(env_file or PROJECT_DIR / ".env")
     values.update({k: v for k, v in os.environ.items() if k.startswith(("ALMA_", "OCLC_"))})
 
-    region = values.get("ALMA_REGION", "na").strip().lower() or "na"
+    if values.get("ALMA_SANDBOX_KEY", "").strip() and values.get("ALMA_PRODUCTION_KEY", "").strip():
+        raise ConfigError("Both ALMA_SANDBOX_KEY and ALMA_PRODUCTION_KEY are set. Alma Tools works on one environment "
+                          "per server, so staff can't change the wrong one: set only ALMA_SANDBOX_KEY on the test "
+                          "server and only ALMA_PRODUCTION_KEY on the production server.")
+
+    region = values.get("ALMA_REGION", "ca").strip().lower() or "ca"
     if region not in REGIONS:
         raise ConfigError(f"ALMA_REGION must be one of {', '.join(REGIONS)} (it is '{region}').")
 
