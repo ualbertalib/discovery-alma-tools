@@ -21,18 +21,17 @@ from ..registry import Context
 from ..serials import SERIALS_PAUSED
 
 # Spreadsheet value (lower case) -> (310 $a text, 008/18 frequency, 008/19 regularity). From NLM's script,
-# with semimonthly regular (r) as the UAL cataloger asked (2026-12-16; NLM had irregular, x).
+# with NLM's "six issues a year" and "10/11/12 issues/year" rows replaced by the UAL Serials cataloguer's
+# ranges (2026-12-17): six to eight issues or times a year (b, x) and nine to 12 (m, x).
 FREQUENCIES = {
     "annual": ("Annual", "a", "r"),
     "semiannual": ("Semiannual", "f", "r"),
     "quarterly": ("Quarterly", "q", "r"),
     "bimonthly": ("Bimonthly", "b", "r"),
-    "six issues a year": ("Six issues a year", "b", "x"),
-    "six times a year": ("Six times a year", "b", "x"),
     "monthly": ("Monthly", "m", "r"),
-    "semimonthly": ("Semimonthly", "s", "r"),
-    "twice a month": ("Semimonthly", "s", "r"),
-    "twice per month": ("Semimonthly", "s", "r"),
+    "semimonthly": ("Semimonthly", "s", "x"),
+    "twice a month": ("Semimonthly", "s", "x"),
+    "twice per month": ("Semimonthly", "s", "x"),
     "weekly": ("Weekly", "w", "r"),
     "biweekly": ("Biweekly", "e", "r"),
     "daily": ("Daily", "d", "r"),
@@ -43,12 +42,6 @@ FREQUENCIES = {
     "three times a week": ("Three times a week", "i", "r"),
     "three times a month": ("Three times a month", "j", "r"),
     "continuously updated": ("Continuously updated", "k", "r"),
-    "10 issues/year": ("10 issues/year", "m", "x"),
-    "10 issues per year": ("10 issues/year", "m", "x"),
-    "11 issues/year": ("11 issues/year", "m", "x"),
-    "11 issues per year": ("11 issues/year", "m", "x"),
-    "12 issues/year": ("12 issues/year", "m", "x"),
-    "12 issues per year": ("12 issues/year", "m", "x"),
     "21 issues per year": ("21 issues per year", "z", "x"),
     "irregular": ("Irregular", "x", "x"),
     "completely irregular": ("Irregular", "x", "x"),
@@ -59,6 +52,10 @@ FREQUENCIES = {
     "four issues a year": ("Quarterly", "q", "r"),
     "four times a year": ("Quarterly", "q", "r"),
 }
+for _count in ("Six", "Seven", "Eight", "Nine", "10", "11", "12"):
+    for _unit in ("issues", "times"):
+        _text = f"{_count} {_unit} a year"
+        FREQUENCIES[_text.lower()] = (_text, "b" if _count in ("Six", "Seven", "Eight") else "m", "x")
 
 
 def closed_range(old_b: str, new_start: int) -> str:

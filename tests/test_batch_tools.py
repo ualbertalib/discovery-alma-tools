@@ -266,7 +266,8 @@ def test_issn_update(capsys, tmp_path):
     assert rows[0][3] == "electronic record"                                       # 008/23 o = online
     assert run(name, step="apply") == EXIT_OK
     r = alma.record("99100001")
-    assert me.field_text(me.first_field(r, "022")) == "$a 1938-808X $l 1938-808X"
+    assert [me.field_text(f) for f in me.fields(r, "022")] == ["$a 1938-808X"]
+    assert me.first_field(r, "023") is None and me.first_field(r, "776") is None    # no linking or print ISSN given
     assert me.first_field(r, "995") is None
 
 
@@ -315,9 +316,41 @@ def test_non_spreadsheet_upload_refused(capsys, tmp_path):
     assert "xlsx or .csv" in capsys.readouterr().out
 
 
-def test_semimonthly_is_regular_and_closed_ranges_arent_bracketed():
+def test_frequency_rows_and_closed_ranges_arent_bracketed():
     from alma_tools.tools.frequency_change import FREQUENCIES
-    assert FREQUENCIES["semimonthly"] == ("Semimonthly", "s", "r")
+    assert FREQUENCIES["semimonthly"] == ("Semimonthly", "s", "x")              # left as NLM had it
+    assert FREQUENCIES["seven times a year"] == ("Seven times a year", "b", "x")
+    assert FREQUENCIES["eight issues a year"] == ("Eight issues a year", "b", "x")
+    assert FREQUENCIES["nine issues a year"] == ("Nine issues a year", "m", "x")
+    assert FREQUENCIES["12 times a year"] == ("12 times a year", "m", "x")
+    assert "10 issues/year" not in FREQUENCIES and "12 issues per year" not in FREQUENCIES     # replaced
     r = rec(bib("1", df("264", [("c", "[2015]-")], ind2="1")))
     serials.close_260_264(r, "2024")
     assert me.sub(me.first_field(r, "264"), "c") == "[2015]-2024"
+
+
+def test_ual_issns_one_022_linking_in_023_other_format_in_776():
+    from alma_tools.tools.issn_update import ual_issns
+    p = rec(bib("1", df("022", [("a", "0000-0000"), ("l", "1234-5678"), ("y", "1938-808X"), ("2", "1")], ind1="0"),
+                df("022", [("a", "1938-808X")]), df("245", [("a", "Journal of things /")], "0", "0")))
+    ual_issns(p, "0889-325X", "1938-808X", "")
+    assert [(f.get("ind1"), me.field_text(f)) for f in me.fields(p, "022")] == [("0", "$a 0889-325X $2 1")]
+    assert [(f.get("ind1"), me.field_text(f)) for f in me.fields(p, "023")] == [("0", "$a 1234-5678")]   # old $l
+    assert [(f.get("ind1") + f.get("ind2"), me.field_text(f)) for f in me.fields(p, "776")] == [
+        ("08", "$i Online version: $t Journal of things $x 1938-808X")]
+    tags = [f.get("tag") for f in p.findall("datafield")]
+    assert tags.index("022") < tags.index("023") < tags.index("245") < tags.index("776")
+
+    # Again: nothing more is added; a linking ISSN from the spreadsheet replaces the 023's.
+    ual_issns(p, "0889-325X", "1938-808X", "2222-2222")
+    assert len(me.fields(p, "776")) == 1 and me.field_text(me.first_field(p, "023")) == "$a 2222-2222"
+
+
+def test_ual_issns_electronic_record_updates_its_print_776():
+    from alma_tools.tools.issn_update import ual_issns
+    e = rec(bib("2", df("022", [("a", "1938-808X")]),
+                df("776", [("i", "Print version:"), ("t", "Old"), ("x", "0000-0000")], "0", "8"), f006="m        d        "))
+    ual_issns(e, "0889-325X", "", "")
+    assert [me.field_text(f) for f in me.fields(e, "022")] == ["$a 1938-808X"]
+    assert [me.field_text(f) for f in me.fields(e, "776")] == ["$i Print version: $t Old $x 0889-325X"]
+    assert me.first_field(e, "023") is None
