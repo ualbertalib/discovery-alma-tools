@@ -8,7 +8,7 @@ import responses
 from alma_tools import marc
 from alma_tools.__main__ import EXIT_OK, main
 
-BASE = "https://api-na.hosted.exlibrisgroup.com/almaws/v1"
+BASE = "https://api-ca.hosted.exlibrisgroup.com/almaws/v1"
 MMS = "991234567"
 FIXTURE = Path(__file__).parent / "bib_validator_regression" / "inputs" / "S0005_01.xml"
 

@@ -4,7 +4,7 @@ import responses
 from alma_tools import marc
 from alma_tools.alma import AlmaClient, AlmaError, check_mms_id
 
-BASE = "https://api-na.hosted.exlibrisgroup.com/almaws/v1"
+BASE = "https://api-ca.hosted.exlibrisgroup.com/almaws/v1"
 
 BIB = """<?xml version="1.0" encoding="UTF-8"?>
 <bib><mms_id>991234567</mms_id><last_modified_date>2026-01-02Z</last_modified_date>

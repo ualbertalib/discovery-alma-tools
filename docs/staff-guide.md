@@ -4,14 +4,14 @@ Alma Tools runs Alma workflows from your browser. Choose a tool from the menu, f
 
 ## Sandbox and Production
 
-Each tool that talks to Alma asks which **Alma environment** to use:
+Alma Tools runs on two servers, one per Alma environment:
 
-- **Sandbox** is the default when both are set up. Try new tools and new kinds of records there first.
-- **Production** is the live catalogue. Only use it once you've tried the same thing in the Sandbox.
+- **Test:** `https://lsp-test.library.ualberta.ca/alma-tools` works on the **Sandbox**. Try new tools and new kinds of records here first.
+- **Production:** `https://lsp.library.ualberta.ca/alma-tools` works on **Production**, the live catalogue. Only use it once you've tried the same thing on the test server.
 
-Only the environments the administrator has set up an API key for are offered. If there is only one, it's chosen for you, and the coloured stripe described below shows which it is.
+Each server has its own user list, Rules page settings and run history: a rule changed on the test server isn't changed on the production server.
 
-A coloured stripe under the top bar always says which data you are looking at or about to change: yellow **SANDBOX** (test data) or red **PRODUCTION** (the live catalogue). On a tool's form it changes as soon as you choose the environment, and the top bar turns red for Production.
+A coloured stripe under the top bar always says which data you are looking at or about to change: yellow **SANDBOX** (test data) or red **PRODUCTION** (the live catalogue). On the production server the top bar is red on every page. There's no way to switch environments within a server, so you can't change the wrong one by accident.
 
 Alma Tools asks Alma which environment each API key really belongs to. If a key was set up in the wrong place, for example a Production key on the Sandbox line, runs stop before anything is read or changed, and the **API keys** page shows a red ✗ next to that key. Tell the administrator. A successful check is reused for a day, but a key that changes is checked again on the next run. Its **Check the keys now** button checks straight away.
 
@@ -100,9 +100,6 @@ Spreadsheet headings: **MMS ID**, **New Frequency** (e.g. Monthly, Quarterly, Bi
 
 ### Batch Alma Sets *(can change Alma)*
 Splits a large bibliographic set into itemized sets of at most the size you choose, named "<name> Batch 1", "Batch 2"... Give the **set ID** from Alma's Manage Sets page (not an MMS ID). You see the sets that would be made before any are created. The API key needs the Configuration read/write permission for this.
-
-### Copy Bib to Sandbox, Copy Authority to Sandbox, Copy Authority to Production *(can change Alma)*
-Only available once a Production key is set up. Copy Bib to Sandbox copies a Production bib record with its holdings, items and portfolios into the Sandbox (the Sandbox needs the same libraries and locations). The authority tools copy one authority record either way. The copies get new IDs. Copying into Production is refused if Production already has a record with that ID.
 
 ### OCLC to Alma – Book and – Journal *(can change Alma)*
 Give an ISBN (Book) or ISSN (Journal). The tool checks whether Alma already has it, then picks the best WorldCat record that really has that number in its 020/022 $a (qualifiers such as "(pbk.)" are ignored; 022 $l doesn't count). How records are scored comes from the **OCLC to Alma** rules profile on the Rules page; with the UAL rules:

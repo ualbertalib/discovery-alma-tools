@@ -21,15 +21,24 @@ from helpers import BASE, FIXTURE, MMS, bib_for, mock_conf, new_run, run
 # ---------------------------------------------------------------- describe and form checks
 
 
-def test_describe_offers_production_only_with_a_production_key(capsys, monkeypatch):
+def test_each_server_has_one_environment_and_nobody_chooses_it(capsys, monkeypatch):
     main(["describe", "--user", "alice"])
     data = json.loads(capsys.readouterr().out)
-    assert data["environments"] == ["sandbox", "production"]
-    env_field = [f for f in data["tools"][0]["fields"] if f["name"] == "environment"][0]
-    assert [c[0] for c in env_field["choices"]] == ["sandbox", "production"]
-    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
+    assert data["environments"] == ["sandbox"]
+    for tool in data["tools"]:
+        assert all(f["name"] != "environment" for f in tool["fields"])          # no choice on any form
+    assert {t["environment"] for t in data["tools"] if t["uses_alma"]} == {"sandbox"}
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")                                  # the production server
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
     main(["describe", "--user", "alice"])
-    assert json.loads(capsys.readouterr().out)["environments"] == ["sandbox"]
+    assert json.loads(capsys.readouterr().out)["environments"] == ["production"]
+
+
+def test_both_keys_on_one_server_are_refused(monkeypatch):
+    from alma_tools.config import ConfigError
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
+    with pytest.raises(ConfigError, match="one environment per server"):
+        load_settings()
 
 
 def test_new_rejects_bad_input_and_production_without_a_key(capsys, monkeypatch):
@@ -42,8 +51,10 @@ def test_new_rejects_bad_input_and_production_without_a_key(capsys, monkeypatch)
 
 
 def test_production_checked_again_when_running(capsys, monkeypatch):
-    name = new_run(capsys, "basic_connection", "--user", "produser", "--set", f"mms_id={MMS}",
-                   "--set", "environment=production")
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")                                  # the production server
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
+    name = new_run(capsys, "basic_connection", "--user", "produser", "--set", f"mms_id={MMS}")
+    assert open_run(load_settings(), name).info["environment"] == "production"
     # Production key removed after creating it: refused.
     monkeypatch.setenv("ALMA_PRODUCTION_KEY", "")
     assert run(name, user="produser") == EXIT_INPUT
@@ -259,15 +270,17 @@ def test_key_check_expires_and_failures_are_not_reused(capsys, monkeypatch):
 
 
 @responses.activate
-def test_check_keys_command_and_menu_cache(capsys):
-    mock_conf()
-    responses.get(f"{BASE}/conf/general", json={"environment_type": "sandbox"})     # production key: wrong
+def test_check_keys_command_and_menu_cache(capsys, monkeypatch):
+    mock_conf()                                                                  # Alma says: a Sandbox key
+    assert main(["check-keys", "--json"]) == EXIT_OK
+    assert [(r["environment"], r["ok"]) for r in json.loads(capsys.readouterr().out)] == [("sandbox", True)]
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")                                  # a Sandbox key on the production line
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
     assert main(["check-keys", "--json"]) == EXIT_FAILED
-    results = {r["environment"]: r for r in json.loads(capsys.readouterr().out)}
-    assert results["sandbox"]["ok"] and not results["production"]["ok"]
+    assert [(r["environment"], r["ok"]) for r in json.loads(capsys.readouterr().out)] == [("production", False)]
     main(["describe", "--user", "produser"])
     checks = json.loads(capsys.readouterr().out)["key_checks"]
-    assert checks["sandbox"]["ok"] and not checks["production"]["ok"]
+    assert list(checks) == ["production"] and not checks["production"]["ok"]
     main(["describe", "--user", "mallory"])
     assert json.loads(capsys.readouterr().out)["key_checks"] == {}                 # unlisted people see nothing
 
@@ -337,27 +350,15 @@ def test_names_ending_in_a_newline_are_refused():
 # ---------------------------------------------------------------- which environments are offered
 
 
-def _env_field(capsys, user="alice"):
-    main(["describe", "--user", user])
-    data = json.loads(capsys.readouterr().out)
-    tool = [t for t in data["tools"] if t["slug"] == "basic_connection"][0]
-    field = [f for f in tool["fields"] if f["name"] == "environment"][0]
-    return data, field
-
-
-def test_only_environments_with_a_key_are_offered(capsys, monkeypatch):
-    data, field = _env_field(capsys)
-    assert [c[0] for c in field["choices"]] == ["sandbox", "production"] and field["default"] == "sandbox"
-
-    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")                     # Production key only
-    data, field = _env_field(capsys)
-    assert data["environments"] == ["production"]
-    assert [c[0] for c in field["choices"]] == ["production"] and field["default"] == "production"
-    assert "copy_bib_to_sandbox" not in [t["slug"] for t in data["tools"]]     # copy tools need both keys
-    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}")   # no choice sent
-    assert open_run(load_settings(), name).info["environment"] == "production"
+def test_a_form_cant_pick_the_other_environment(capsys, monkeypatch):
+    monkeypatch.setenv("ALMA_SANDBOX_KEY", "")                                  # the production server
+    monkeypatch.setenv("ALMA_PRODUCTION_KEY", "production-key")
     assert main(["new", "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}",
                  "--set", "environment=sandbox"]) == EXIT_INPUT
+    assert "only works on Alma Production" in json.loads(capsys.readouterr().out)["errors"]["environment"]
+    name = new_run(capsys, "basic_connection", "--user", "alice", "--set", f"mms_id={MMS}",
+                   "--set", "environment=production")                           # an old form: harmless
+    assert open_run(load_settings(), name).info["environment"] == "production"
 
 
 def test_no_keys_means_a_clear_message(capsys, monkeypatch):

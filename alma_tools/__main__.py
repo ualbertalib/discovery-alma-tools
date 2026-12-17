@@ -72,18 +72,15 @@ def check_form(tool: Tool, settings: Settings, user: str, values: dict, files: d
         errors["_"] = not_configured_message()
     environment = None
     environments = settings.environments_for(user)
-    if tool.requires_production and not {"sandbox", "production"} <= set(environments):
-        errors["_"] = "This tool uses both Alma Sandbox and Production, and both API keys must be set up."
-    elif tool.requires_production:
-        environment = "production"
-    elif tool.uses_alma and not environments:
+    if tool.uses_alma and not environments:
         errors["_"] = NO_KEYS
     elif tool.uses_alma:
-        environment = (values.get(ENVIRONMENT_FIELD_NAME) or environments[0]).strip()
-        if environment not in environments:
-            errors[ENVIRONMENT_FIELD_NAME] = (f"You can't use {ENVIRONMENT_LABELS.get(environment, environment)}. "
-                                              "No API key is set up for it.")
-    allowed = {f.name for f in fields} | ({ENVIRONMENT_FIELD_NAME} if not tool.requires_production else set())
+        environment = environments[0]          # the server's one environment: nobody chooses it
+    asked = (values.get(ENVIRONMENT_FIELD_NAME) or "").strip()
+    if asked and asked != environment:         # e.g. a form from before the switch, or a hand-made request
+        errors[ENVIRONMENT_FIELD_NAME] = (f"This server only works on Alma "
+                                          f"{ENVIRONMENT_LABELS.get(environment or '', 'nothing')}.")
+    allowed = {f.name for f in fields} | {ENVIRONMENT_FIELD_NAME}
     unknown = set(values) - allowed
     for name in unknown:
         errors[name] = "Unknown field."
@@ -105,8 +102,6 @@ def execute(settings: Settings, run: Run, step: str, user: str) -> int:
         problem = tool.paused
     elif not STEP_RE.match(step):
         problem = f"'{step}' is not a step name."
-    elif tool.requires_production and not {"sandbox", "production"} <= set(settings.environments_for(user)):
-        problem = "This tool uses both Alma Sandbox and Production, and both API keys must be set up."
     elif tool.uses_alma and info.get("environment") not in settings.environments_for(user):
         problem = f"You can't use {ENVIRONMENT_LABELS.get(info.get('environment'), '?')}."
     elif run.status(step):
@@ -152,7 +147,7 @@ def describe(settings: Settings, user: str) -> dict:
     environments = settings.environments_for(user)
     allowed = settings.allowed(user)
     visible = [t for t in all_tools().values()
-               if allowed and t.available(settings) and (not t.requires_production or {"sandbox", "production"} <= set(environments))]
+               if allowed and t.available(settings)]
     tools = sorted(visible, key=lambda t: (
         CATEGORY_ORDER.index(t.category) if t.category in CATEGORY_ORDER else 99, t.name))
     from .users import role
@@ -291,9 +286,6 @@ def tool_parser(sub, tool: Tool, settings: Settings | None) -> None:
             p.add_argument(opt, dest=f.name, required=f.required and f.default in ("", None),
                            help=(f.help or f.label) + (f" (default: {f.default})" if f.default not in ("", None) else ""),
                            **extra)
-    if tool.uses_alma and not tool.requires_production:
-        p.add_argument("--environment", default=None, choices=["sandbox", "production"],
-                       help="Default: the first environment with a key (Sandbox if both are set up).")
     p.add_argument("--user", default=None, help="Your username, for the audit log (default: your login name).")
 
 
@@ -416,8 +408,6 @@ def main(argv=None) -> int:
             values[f.name] = "1" if v else ""
         elif v is not None:
             values[f.name] = v
-    if tool.uses_alma and not tool.requires_production and args.environment:
-        values[ENVIRONMENT_FIELD_NAME] = args.environment
     params, env, files, errors = check_form(tool, settings, user, values, files)
     if errors:
         for name, msg in errors.items():

@@ -129,11 +129,11 @@ class Context:
     def log(self, message: str = "") -> None:
         print(message, flush=True)
 
-    def client(self, environment: str | None = None) -> AlmaClient:
-        """The Alma client for an environment (default: the one chosen in the form), once Alma has
-        confirmed that the key really belongs to that environment (see keycheck.py; a recent check
-        of the same key is reused). Raises ConfigError, stopping the run, if it doesn't."""
-        env = environment or self.environment
+    def client(self) -> AlmaClient:
+        """The Alma client for the server's environment, once Alma has confirmed that the key really
+        belongs to it (see keycheck.py; a recent check of the same key is reused). Raises ConfigError,
+        stopping the run, if it doesn't. There is no way to ask for the other environment."""
+        env = self.environment
         if env not in self._clients:
             client = AlmaClient(self.settings.api_base, self.settings.api_key(env))
             check = verified(self.settings, env, client)
@@ -146,7 +146,7 @@ class Context:
 
     @property
     def key_check(self) -> KeyCheck | None:
-        """The key check for the chosen environment (or the first one used)."""
+        """The key check for the server's environment."""
         return self.key_checks.get(self.environment) or next(iter(self.key_checks.values()), None)
 
     def oclc(self):
@@ -156,11 +156,10 @@ class Context:
             self._clients["oclc"] = OclcClient(self.settings)
         return self._clients["oclc"]
 
-    def sru_url(self, environment: str | None = None) -> str:
-        """The catalog's SRU address for an environment (checks its key first)."""
-        env = environment or self.environment
-        self.client(env)
-        return sru_url(self.settings, self.key_checks[env])
+    def sru_url(self) -> str:
+        """The catalog's SRU address for the server's environment (checks its key first)."""
+        self.client()
+        return sru_url(self.settings, self.key_checks[self.environment])
 
     @property
     def environment_label(self) -> str:
@@ -214,10 +213,8 @@ class Tool:
     summary = ""         # one line for the menu
     description = ""     # a paragraph above the form
     fields: tuple[Field, ...] = ()
-    uses_alma = True     # adds the Sandbox/Production choice
+    uses_alma = True     # uses the server's Alma environment (one key per server; nobody chooses it)
     uses_oclc = False    # needs OCLC_CLIENT_ID / OCLC_CLIENT_SECRET
-    requires_production = False   # offered only when both keys are set (tools that read one environment and write the other),
-                                  # and no environment choice: the tool decides which environments it uses
     writes_to_alma = False
     actions: tuple[str, ...] = ()     # method names that can be offered as buttons after the run
     paused = ""          # if set, why the tool is switched off: it's hidden and refuses to run, unless
@@ -236,17 +233,10 @@ class Tool:
 
     def manifest(self, environments: list[str], settings: Settings | None = None) -> dict:
         fields = [f.manifest() for f in (self.form_fields(settings) if settings else self.fields)]
-        if self.uses_alma and not self.requires_production:
-            fields.append(Field(ENVIRONMENT_FIELD_NAME, "Alma environment", "select",
-                                default=environments[0] if environments else "",
-                                choices=tuple((e, ENVIRONMENT_LABELS[e]) for e in environments),
-                                help="Only environments with an API key are offered; Sandbox comes first "
-                                     "when both are set up.").manifest())
         return {"slug": self.slug, "name": self.name, "category": self.category, "summary": self.summary,
                 "description": self.description, "writes_to_alma": self.writes_to_alma,
-                "requires_production": self.requires_production, "uses_oclc": self.uses_oclc, "fields": fields,
-                # Cross-environment tools: [reads from, writes to], so the pages can say so.
-                "copies": [self.source, self.target] if hasattr(self, "source") and hasattr(self, "target") else None}
+                "uses_alma": self.uses_alma, "environment": environments[0] if environments and self.uses_alma else "",
+                "uses_oclc": self.uses_oclc, "fields": fields}
 
 
 def all_tools() -> dict[str, Tool]:
@@ -255,7 +245,6 @@ def all_tools() -> dict[str, Tool]:
     from .tools.bib_validator.tool import BibValidator
     from .tools.batch_sets import BatchSets
     from .tools.ceased_title import CeasedTitle
-    from .tools.copy_records import CopyAuthorityToProduction, CopyAuthorityToSandbox, CopyBibToSandbox
     from .tools.frequency_change import FrequencyChange
     from .tools.issn_update import IssnUpdate
     from .tools.oclc_to_alma import OclcBook, OclcEbookBatch, OclcJournal, OclcPrintBatch
@@ -265,7 +254,6 @@ def all_tools() -> dict[str, Tool]:
     from .tools.url_redirect import UrlRedirect
     tools = [BasicConnection(), RecordDownload(), BibValidator(), UniqueTitleSearch(), UrlRedirect(),
              CeasedTitle(), TitleChange(), IssnUpdate(), FrequencyChange(), BatchSets(),
-             CopyBibToSandbox(), CopyAuthorityToSandbox(), CopyAuthorityToProduction(),
              OclcBook(), OclcJournal(), OclcEbookBatch(), OclcPrintBatch()]
     return {t.slug: t for t in tools}
 
