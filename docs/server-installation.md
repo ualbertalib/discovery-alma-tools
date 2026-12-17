@@ -23,10 +23,10 @@ Every run on a server uses its environment: no form asks, the banner says SANDBO
 cd /opt
 git clone https://github.com/ualbertalib/discovery-alma-tools.git alma-tools
 cd alma-tools
-git checkout v0.1.2             # the latest release tag (see CHANGELOG.md), never an untagged branch
+git checkout v0.1.3             # the latest release tag (see CHANGELOG.md), never an untagged branch
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.lock      # the exact library versions the release was tested with
-cp .env.example .env            # then fill in this server's key (see the table above) and ALMA_OWNERS
+cp .env.example .env            # then fill in this server's key (see the table above)
 chgrp apache .env && chmod 640 .env
 mkdir -p runs && chgrp apache runs && chmod 2770 runs
 ```
@@ -36,25 +36,26 @@ Check that it runs as the web server user:
 ```bash
 sudo -u apache .venv/bin/python -m alma_tools
 sudo -u apache .venv/bin/python -m alma_tools --version
-sudo -u apache .venv/bin/python -m alma_tools basic_connection --mms-id <an MMS ID in this server's environment> --user <an owner from ALMA_OWNERS>
+sudo -u apache .venv/bin/python -m alma_tools basic_connection --mms-id <an MMS ID in this server's environment> --user <your username>
 ```
 
 ## 2. Apache and sign-in
 
-Serve only `web/`. `.env`, `alma_tools/` and `runs/` are outside it, so they can't be fetched through the browser. Require SSO for the folder:
+Serve only `web/`. `.env`, `alma_tools/` and `runs/` are outside it, so they can't be fetched through the browser. Require sign-in **and the Alma Tools Active Directory group** for the folder (with `mod_authnz_ldap`; the group and LDAP settings come from IT, and each server can have its own group):
 
 ```apache
 Alias /alma-tools /opt/alma-tools/web
 <Directory /opt/alma-tools/web>
-    AuthType shibboleth          # or whatever campus SSO uses
-    ShibRequestSetting requireSession 1
-    Require valid-user
+    # sign-in and LDAP settings as IT sets them up (AuthType, AuthLDAPURL, AuthLDAPBindDN...)
+    Require ldap-group CN=<the Alma Tools group>,OU=...,DC=...
 </Directory>
 ```
 
-SSO must set `REMOTE_USER`. `Require valid-user` lets in everyone with a campus login, including students, so **Alma Tools only accepts its owners (`ALMA_OWNERS` in `.env`) and the people added on its Users page.** With no owners and nobody added, nobody gets in. Owners add the first admins on the Users page; admins can then add people, make them admins and remove them, but can't change owners or themselves. Name two owners, since owners can only be changed in `.env`. Everyone who may use Alma Tools can use every environment that has a key. Python enforces this, so it holds even if a page is reached some other way. If your SSO can release a group (for example a library staff group), also require it in Apache, so non-staff are stopped before PHP runs.
+Sign-in must set `REMOTE_USER`. **By default (`ALMA_ACCESS=ad`) Alma Tools lets in everyone Apache lets through**, so the group line is what keeps everyone else out. Never use `Require valid-user` alone with `ALMA_ACCESS=ad`: every campus account, students included, would get in. People are added and removed in the AD group; there's no Users page, and `ALMA_OWNERS` isn't used. The name Apache passes is still recorded on every run, rules change and Alma save.
 
-**With an Active Directory group instead of the Users page:** once Apache checks the group for this folder (for example `Require ldap-group CN=...` with `mod_authnz_ldap`, in place of `Require valid-user`), set `ALMA_ACCESS=ad` in `.env`. Alma Tools then lets in everyone Apache lets through, the Users page is switched off, and `ALMA_OWNERS` isn't used. People are added and removed in the AD group. The name Apache passes is still recorded on every run, rules change and Alma save. Set `ALMA_ACCESS=ad` only once the group check is in Apache, never with `Require valid-user` alone. Changing back to `ALMA_ACCESS=list` brings back the Users page with its list as it was. If someone is refused, the page shows the exact name Apache passed, which is the form to use in `ALMA_OWNERS` or on the Users page.
+**A server without the AD group:** set `ALMA_ACCESS=list` in `.env`. Then only the owners (`ALMA_OWNERS`) and the people added on the Users page get in, even with `Require valid-user`; nobody listed means nobody gets in. Owners add the first admins on the Users page; admins can then add people, make them admins and remove them, but can't change owners or themselves. Name two owners, since owners can only be changed in `.env`. If someone is refused, the page shows the exact name Apache passed, which is the form to use there. Switching between `ad` and `list` keeps the Users page's list as it was.
+
+Python enforces this, so it holds even if a page is reached some other way.
 
 Serve the site over HTTPS only. The session cookie is marked secure when the request is HTTPS. `ALMA_DEV_USER` (for testing with PHP's own server) is ignored under Apache, so it can't bypass sign-in.
 

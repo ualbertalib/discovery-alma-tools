@@ -4,6 +4,13 @@ Alma Tools releases (`alma_tools/` and `web/`). NLM's original scripts in the ot
 Each release is a git tag (`v0.1.0`); the server installs a tag with `requirements.lock` (see docs/server-installation.md).
 An entry says when `.env` needs a new or changed setting.
 
+## 0.1.3 (2026-12-17)
+
+- **`ALMA_ACCESS=ad` is now the default:** an Active Directory group in Apache decides who gets in, and the Users page
+  is off. Apache must `Require ldap-group` for the Alma Tools folder; with `Require valid-user` alone, every campus
+  account would get in.
+- `.env`: `ALMA_ACCESS=ad` (default). **A server without the AD group in Apache must set `ALMA_ACCESS=list`.**
+
 ## 0.1.2 (2026-12-17)
 
 - **One Alma environment per server.** UAL runs a test server (`https://lsp-test.library.ualberta.ca/alma-tools`,

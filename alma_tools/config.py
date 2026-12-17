@@ -12,12 +12,13 @@ anything. Only this Python package reads the API keys; the PHP pages never do.
                            and manage its users. Everyone else is added on the Users page (users.py).
                            Nobody listed and nobody added = nobody gets in. Everyone who may use
                            Alma Tools uses the server's environment
-    ALMA_ACCESS            who gets in: "list" (default) = the owners and the Users page, as above;
-                           "ad" = everyone Apache lets through, because an Active Directory group on
-                           the Alma Tools folder decides (Apache's Require ldap-group). Set "ad" only
-                           once that group check is in Apache: campus sign-in alone lets every
-                           student in. With "ad", the Users page is switched off and owners don't
-                           matter; the signed-in name is still recorded on every run and change.
+    ALMA_ACCESS            who gets in: "ad" (default, decided 2026-12-17) = everyone Apache lets
+                           through, because an Active Directory group on the Alma Tools folder
+                           decides (Apache's Require ldap-group); the Users page is switched off and
+                           owners don't matter; the signed-in name is still recorded on every run
+                           and change. Apache MUST check the group: with Require valid-user alone,
+                           every campus account (students too) gets in. "list" = the owners and
+                           the Users page, as above, for a server without the AD group.
     ALMA_RUNS_DIR          where run folders go (default <project>/runs)
     ALMA_SRU_URL_SANDBOX   SRU address for the sandbox (default: worked out from the key check)
     ALMA_SRU_URL_PRODUCTION  the same for production
@@ -76,7 +77,7 @@ class Settings:
     oclc_api_base: str = "https://metadata.api.oclc.org/worldcat"
     oclc_token_url: str = "https://oauth.oclc.org/token"
     enable_paused: bool = False
-    access: str = "list"                  # ACCESS_LIST or ACCESS_AD
+    access: str = "ad"                    # ACCESS_AD (default) or ACCESS_LIST
 
     @property
     def oclc_configured(self) -> bool:
@@ -136,7 +137,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
     def user_list(name: str) -> frozenset[str]:
         return frozenset(u.strip().lower() for u in values.get(name, "").split(",") if u.strip())
 
-    access = (values.get("ALMA_ACCESS") or ACCESS_LIST).strip().lower()
+    access = (values.get("ALMA_ACCESS") or ACCESS_AD).strip().lower()
     if access not in (ACCESS_LIST, ACCESS_AD):
         raise ConfigError(f"ALMA_ACCESS must be “{ACCESS_LIST}” (the Users page) or “{ACCESS_AD}” (an Active Directory "
                           "group in Apache decides).")

@@ -120,10 +120,12 @@ def test_ad_access_switches_the_users_page_off(ad, capsys):
     assert not (ad.runs_dir / "users.json").exists()
 
 
-def test_list_access_is_the_default_and_unknown_values_are_refused(monkeypatch):
+def test_ad_access_is_the_default_and_unknown_values_are_refused(monkeypatch):
     from alma_tools.config import ConfigError, load_settings
     monkeypatch.delenv("ALMA_ACCESS", raising=False)
-    assert load_settings().access == "list" and not load_settings().allowed("carol")
+    assert load_settings().access == "ad" and load_settings().allowed("carol")
+    monkeypatch.setenv("ALMA_ACCESS", "list")
+    assert not load_settings().allowed("carol")
     monkeypatch.setenv("ALMA_ACCESS", "ldap")
     with pytest.raises(ConfigError, match="ALMA_ACCESS"):
         load_settings()
