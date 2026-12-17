@@ -10,6 +10,12 @@ anything. Only this Python package reads the API keys; the PHP pages never do.
                            and manage its users. Everyone else is added on the Users page (users.py).
                            Nobody listed and nobody added = nobody gets in. Everyone who may use
                            Alma Tools may use every environment that has a key
+    ALMA_ACCESS            who gets in: "list" (default) = the owners and the Users page, as above;
+                           "ad" = everyone Apache lets through, because an Active Directory group on
+                           the Alma Tools folder decides (Apache's Require ldap-group). Set "ad" only
+                           once that group check is in Apache: campus sign-in alone lets every
+                           student in. With "ad", the Users page is switched off and owners don't
+                           matter; the signed-in name is still recorded on every run and change.
     ALMA_RUNS_DIR          where run folders go (default <project>/runs)
     ALMA_SRU_URL_SANDBOX   SRU address for the sandbox (default: worked out from the key check)
     ALMA_SRU_URL_PRODUCTION  the same for production
@@ -28,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
+ACCESS_LIST, ACCESS_AD = "list", "ad"
 
 ENVIRONMENTS = ("sandbox", "production")
 ENVIRONMENT_LABELS = {"sandbox": "Sandbox", "production": "Production"}
@@ -67,6 +74,7 @@ class Settings:
     oclc_api_base: str = "https://metadata.api.oclc.org/worldcat"
     oclc_token_url: str = "https://oauth.oclc.org/token"
     enable_paused: bool = False
+    access: str = "list"                  # ACCESS_LIST or ACCESS_AD
 
     @property
     def oclc_configured(self) -> bool:
@@ -77,7 +85,11 @@ class Settings:
         return self.api_base_override or f"https://api-{self.region}.hosted.exlibrisgroup.com/almaws/v1"
 
     def allowed(self, user: str) -> bool:
-        """May this person use Alma Tools at all? Owners (.env) and the people on the Users page."""
+        """May this person use Alma Tools at all? With ALMA_ACCESS=ad, anyone Apache signed in (an
+        AD group decided before the request reached us); otherwise owners (.env) and the people on
+        the Users page."""
+        if self.access == ACCESS_AD:
+            return bool((user or "").strip())
         from .users import role
         return role(self, user) is not None
 
@@ -117,6 +129,11 @@ def load_settings(env_file: Path | None = None) -> Settings:
     def user_list(name: str) -> frozenset[str]:
         return frozenset(u.strip().lower() for u in values.get(name, "").split(",") if u.strip())
 
+    access = (values.get("ALMA_ACCESS") or ACCESS_LIST).strip().lower()
+    if access not in (ACCESS_LIST, ACCESS_AD):
+        raise ConfigError(f"ALMA_ACCESS must be “{ACCESS_LIST}” (the Users page) or “{ACCESS_AD}” (an Active Directory "
+                          "group in Apache decides).")
+
     runs_dir = Path(values.get("ALMA_RUNS_DIR") or PROJECT_DIR / "runs")
     return Settings(
         region=region,
@@ -133,4 +150,5 @@ def load_settings(env_file: Path | None = None) -> Settings:
         oclc_api_base=(values.get("OCLC_API_BASE") or "https://metadata.api.oclc.org/worldcat").rstrip("/"),
         oclc_token_url=values.get("OCLC_TOKEN_URL") or "https://oauth.oclc.org/token",
         enable_paused=values.get("ALMA_ENABLE_PAUSED_TOOLS", "").strip() == "1",
+        access=access,
     )
