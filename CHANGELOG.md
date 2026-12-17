@@ -16,11 +16,12 @@ Cataloguers' answers (December 2026) put in place.
   ignored; a holding is only made with an item (barcode, library, location, material type, item policy, statistics
   note, receiving date), checked with Alma first and undone if the item fails. The old shelving-scheme field is gone.
 - **New tool:** OCLC to Alma – Print batch.
-- **Serials tools switched off** until the Serials cataloguers review them; their settled answers are in (no NLM
-  options, `[2015]-2024`, 008/23 o is online, no 515; ISSN Update keeps one 022 and puts the linking ISSN in
-  023 0_ and the other format's ISSN in 776; Frequency Change's six-to-eight and nine-to-12 issues a year rows
-  replace NLM's six and 10/11/12 rows). Frequency Change's spreadsheet loses the
-  Continuous Publication and Note Override columns.
+- **Serials tools** changed as the Serials cataloguers asked: no NLM options; `[2015]-` closes as `[2015]-2024`;
+  008/23 o counts as online; ISSN Update keeps one 022 and puts the linking ISSN in 023 0_ and the other format's
+  ISSN in 776; Frequency Change has new six-to-eight and nine-to-12 issues a year rows (replacing NLM's six and
+  10/11/12 rows) and no longer adds 515 notes, so its spreadsheet loses the Continuous Publication and Note
+  Override columns.
+- **Switching a tool off for a while:** `Tool.paused` hides and refuses a tool (none are paused now).
 - `.env`: optional `ALMA_ENABLE_PAUSED_TOOLS=1` for developers only. No other new settings.
 
 ## 0.1.0 (not tagged yet)

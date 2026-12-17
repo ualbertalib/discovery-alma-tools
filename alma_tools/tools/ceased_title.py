@@ -13,7 +13,6 @@ from ..registry import Context
 
 class CeasedTitle(BatchTool):
     slug = "ceased_title"
-    paused = serials.SERIALS_PAUSED
     name = "Ceased Title"
     summary = "Mark serials as ceased (008, 260/264, 362) from a spreadsheet of MMS IDs and ceased dates."
     description = ("For each row: sets 008/06 to 'd' and 008/11-14 to the year in the ceased date, closes the "

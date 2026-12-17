@@ -121,7 +121,6 @@ def remove_updated_from_260(record: ET.Element) -> None:
 
 class IssnUpdate(BatchTool):
     slug = "issn_update"
-    paused = serials.SERIALS_PAUSED
     name = "ISSN Update"
     summary = "Put serial records' ISSNs in 022, 023 (linking) and 776 (other format) from a spreadsheet."
     description = ("For each row: works out whether the record is electronic (006/00 'm', 008/23 'o' or 337 "
