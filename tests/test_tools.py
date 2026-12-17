@@ -387,3 +387,27 @@ def test_version_is_reported(capsys):
     assert capsys.readouterr().out.strip() == f"Alma Tools {__version__}"
     main(["describe", "--user", "alice"])
     assert json.loads(capsys.readouterr().out)["version"] == __version__
+
+
+# ---------------------------------------------------------------- paused tools
+
+
+SERIALS = {"ceased_title", "title_change", "issn_update", "frequency_change"}
+
+
+def test_serials_tools_are_on(settings):
+    from alma_tools.__main__ import describe
+    assert SERIALS <= {t["slug"] for t in describe(settings, "alice")["tools"]}
+
+
+def test_a_paused_tool_is_hidden_and_refused_unless_developers_switch_it_on(settings, capsys, tmp_path, monkeypatch):
+    from alma_tools.__main__ import describe
+    from alma_tools.tools.ceased_title import CeasedTitle
+    monkeypatch.setattr(CeasedTitle, "paused", "Switched off until the cataloguers have looked at it.")
+    assert "ceased_title" not in {t["slug"] for t in describe(settings, "alice")["tools"]}
+    sheet = tmp_path / "s.csv"
+    sheet.write_text("MMS ID,Ceased date\n99100001,2024\n")
+    assert main(["new", "ceased_title", "--user", "alice", "--file", f"spreadsheet={sheet}"]) == EXIT_INPUT
+    assert "cataloguers have looked" in json.loads(capsys.readouterr().out)["errors"]["_"]
+    monkeypatch.setenv("ALMA_ENABLE_PAUSED_TOOLS", "1")
+    assert "ceased_title" in {t["slug"] for t in describe(load_settings(), "alice")["tools"]}

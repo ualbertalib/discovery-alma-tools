@@ -27,6 +27,7 @@ def record(oclc: str, tag: str, number: str) -> str:
 <datafield tag="{tag}" ind1=" " ind2=" "><subfield code="a">{number}</subfield></datafield>
 <datafield tag="035" ind1=" " ind2=" "><subfield code="a">(OCoLC){oclc}</subfield></datafield>
 <datafield tag="040" ind1=" " ind2=" "><subfield code="a">DLC</subfield><subfield code="b">eng</subfield></datafield>
+<datafield tag="050" ind1="0" ind2="0"><subfield code="a">QA76.73</subfield><subfield code="b">.F35 2020</subfield></datafield>
 <datafield tag="245" ind1="0" ind2="0"><subfield code="a">A fake {kind} for {number} /</subfield><subfield code="c">by Nobody.</subfield></datafield>
 <datafield tag="264" ind1=" " ind2="1"><subfield code="a">Edmonton :</subfield><subfield code="b">Fake Press,</subfield><subfield code="c">2020.</subfield></datafield>
 <datafield tag="650" ind1=" " ind2="0"><subfield code="a">Testing.</subfield></datafield>

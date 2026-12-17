@@ -9,16 +9,23 @@ Two steps, so nothing changes in Alma without a person confirming:
 Rewrite of "Alma Validation/Bib Validator/bib_validator_cli.py". Unlike the old CLI,
 it tags every field with an id before validating, so the corrections that target one
 particular field (correct_marc_error_precise) work; the ids are removed before saving.
+
+What is checked comes from a rules profile on the Rules page (ual.py): which NLM checks
+are kept, UAL's own checks, and fields to remove. "NLM (original rules)" runs NLM's
+validator exactly as it was.
 """
 
 
 from ... import marc
 from ...marc import changes, fields_changed
-from ...registry import Context, Field, Result, Tool, ToolError
+from ...registry import Context, Field, Result, Tool, ToolError, profile_field
 from ...runs import audit
+from . import ual
 from .engine.bib_validator import validate_marcxml_record
 from .engine.bib_xml_corrections import route_marc_error
 from .engine.xml_formatters import add_id_to_each_tag
+
+NLM_CHOICE = ":nlm"          # not a possible profile name (rules.PROFILE_RE), so it can't clash
 
 ORIGINAL = "original_bib.xml"
 CORRECTED = "corrected_record.xml"
@@ -38,21 +45,29 @@ def unique_messages(errors) -> list[str]:
     return out
 
 
-def check(record_xml: str, rules: str) -> dict:
-    """Validate a namespaced MARC record and work out the corrections.
+def check(record_xml: str, values: dict) -> dict:
+    """Validate a namespaced MARC record with a rules profile's values and work out the corrections.
 
-    Returns should_validate, errors (as found), auto (messages fixed automatically),
-    manual (messages needing a person), corrected (the record after all automatic
-    corrections, with ids), remaining (messages still found after correcting).
+    Returns should_validate, errors (as found), auto (messages fixed automatically, including
+    the fields the profile removes), manual (messages needing a person), corrected (the record
+    after all automatic corrections, with ids), remaining (messages still found after correcting).
     """
     xml = add_id_to_each_tag(record_xml)
-    should_validate, errors = validate_marcxml_record(xml, rules)
+
+    def engine(x: str):
+        should, errs = validate_marcxml_record(ual.strip_999(x) if values.get("ignore_999") else x, "regular")
+        return should, [e for e in errs if not ual.dropped(message(e), values)]
+
+    should_validate, errors = engine(xml)
     if not should_validate:
         return {"should_validate": False, "errors": unique_messages(errors), "auto": [], "manual": [],
                 "corrected": xml, "remaining": []}
 
     corrected, auto, manual = xml, [], []
     for err in errors:
+        if message(err) == ual.EB040 and not values.get("fix_040b"):
+            manual.append(message(err))            # reported only (UAL cataloger, 2026-12-11)
+            continue
         try:
             fixed = route_marc_error(err, corrected)
         except Exception:          # a correction that fails on this record is left for a person
@@ -62,9 +77,15 @@ def check(record_xml: str, rules: str) -> dict:
             corrected = fixed
         else:
             manual.append(message(err))
-    _, remaining = validate_marcxml_record(corrected, rules) if auto else (True, errors)
-    return {"should_validate": True, "errors": unique_messages(errors), "auto": unique_messages(auto),
-            "manual": unique_messages(manual), "corrected": corrected, "remaining": unique_messages(remaining)}
+    corrected, removed = ual.remove_fields(corrected, values)
+    own = ual.checks(corrected, values)            # on the record without the removed fields
+    found = [message(e) for e in errors] + removed + own
+
+    def still(x: str) -> list[str]:
+        return [message(e) for e in engine(x)[1]] + ual.checks(x, values)
+    remaining = still(corrected) if auto or removed else [message(e) for e in errors] + own
+    return {"should_validate": True, "errors": unique_messages(found), "auto": unique_messages(auto + removed),
+            "manual": unique_messages(manual + own), "corrected": corrected, "remaining": unique_messages(remaining)}
 
 
 class BibValidator(Tool):
@@ -73,20 +94,28 @@ class BibValidator(Tool):
     category = "Validation"
     summary = "Check a bib record against cataloging rules and fix common errors."
     description = ("Reads a bib record, checks it against several hundred cataloging rules (008 bytes, "
-                   "indicators, required subfields...), and sorts the problems into ones it can fix and ones "
-                   "that need a cataloger. You see exactly which fields would change before anything is saved. "
-                   "The rules come from NLM and some are NLM-specific; they are being reviewed for local use.")
-    fields = (
-        Field("mms_id", "MMS ID", "mms_id"),
-        Field("rules", "Rule set", "select", default="regular", required=False,
-              choices=(("regular", "Regular"), ("indexcat", "IndexCat (NLM)")),
-              help="Regular unless you are working on NLM IndexCat records."),
-    )
+                   "indicators, required subfields, subject headings...), and sorts the problems into ones it can "
+                   "fix and ones that need a cataloger. You see exactly which fields would change before anything "
+                   "is saved. What is checked and removed is set on the Rules page.")
+    fields = (Field("mms_id", "MMS ID", "mms_id"),)
     writes_to_alma = True
     actions = ("apply",)
 
+    def form_fields(self, settings):
+        return self.fields + (profile_field(settings, "bib_validator",
+                                            ((NLM_CHOICE, "NLM (original rules, unchanged)"),)),)
+
+    @staticmethod
+    def rules(ctx: Context) -> tuple[str, dict]:
+        """(label for the page, values) of the rules this run uses."""
+        if ctx.params.get("profile") == NLM_CHOICE:
+            return "NLM (original rules, unchanged)", ual.NLM_PROFILE
+        r = ctx.rules("bib_validator")
+        return f"{r['profile']} (rules version {r['version']})", r["values"]
+
     def run(self, ctx: Context) -> Result:
-        mms_id, rules = ctx.params["mms_id"], ctx.params.get("rules") or "regular"
+        mms_id = ctx.params["mms_id"]
+        rules_label, values = self.rules(ctx)
         client = ctx.client()          # checks first that the key belongs to the chosen environment
         ctx.log(f"Reading bib {mms_id} from Alma {ctx.environment_label}...")
         bib = client.get_bib(mms_id)
@@ -95,9 +124,9 @@ class BibValidator(Tool):
         title = marc.first_subfield(record, "245", "a") or "(no 245 $a)"
 
         ctx.log("Validating...")
-        c = check(record, rules)
+        c = check(record, values)
         about = [("MMS ID", mms_id), ("Title", title), ("Environment", ctx.environment_label),
-                 ("Rule set", rules)]
+                 ("Rules", rules_label)]
         if not c["should_validate"]:
             return (Result(summary="This record is skipped by the validator's rules, so it wasn't checked.")
                     .pairs("Record", about).items("Notes", c["errors"]))
@@ -140,7 +169,7 @@ class BibValidator(Tool):
         audit(ctx.settings, user=ctx.user, tool=self.slug, run=ctx.run.name, step="apply",
               environment=ctx.environment, event="alma_write", action="PUT bib", mms_id=mms_id, changes=diff)
 
-        after = check(marc.record_from_bib(saved), ctx.params.get("rules") or "regular")
+        after = check(marc.record_from_bib(saved), self.rules(ctx)[1])
         ctx.log("Saved.")
         return (Result(summary=f"Saved the corrected record in Alma {ctx.environment_label}.")
                 .text("What changed", "\n".join(diff))

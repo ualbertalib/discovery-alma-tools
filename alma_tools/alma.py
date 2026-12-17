@@ -157,6 +157,23 @@ class AlmaClient:
                             headers={"Accept": "application/xml", "Content-Type": "application/xml"}
                             ).content.decode("utf-8")
 
+    def get_json(self, path: str, **params) -> dict:
+        return self.request("GET", path, params=params or None, headers={"Accept": "application/json"}).json()
+
+    def delete(self, path: str) -> None:
+        self.request("DELETE", path, headers={"Accept": "application/xml"})
+
+    def barcode_in_use(self, barcode: str) -> bool:
+        """Whether an item in Alma already has this barcode."""
+        try:
+            self.request("GET", "items", params={"item_barcode": barcode}, headers={"Accept": "application/xml"},
+                         allow_redirects=False)
+            return True
+        except AlmaError as e:
+            if e.status in (400, 404):      # Alma: "No items found for barcode ..."
+                return False
+            raise
+
     def exists(self, path: str) -> bool:
         """Whether GET path finds something (False if Alma says it doesn't exist)."""
         try:

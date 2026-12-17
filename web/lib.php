@@ -484,6 +484,7 @@ function page_start(string $title, string $user, string $head = '', string $env 
 <?php endforeach; ?>        <li class="all"><a href="runs.php">All recent runs</a></li>
       </ul>
     </details>
+    <a class="navlink" href="rules.php">Rules</a>
     <a class="navlink" href="keys.php">API keys</a>
     <a class="navlink" href="users.php">Users</a>
     <details class="menu"><summary>Help</summary>

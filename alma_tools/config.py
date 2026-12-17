@@ -19,6 +19,8 @@ anything. Only this Python package reads the API keys; the PHP pages never do.
     OCLC_CLIENT_SECRET     its secret
     OCLC_REQUEST_DELAY     seconds to wait between OCLC requests (default 0.5)
     OCLC_API_BASE, OCLC_TOKEN_URL   testing only: a fake OCLC
+    ALMA_ENABLE_PAUSED_TOOLS  1 = offer tools that are switched off for now (registry.Tool.paused);
+                           for developers trying them out, never on the server
 """
 
 import os
@@ -64,6 +66,7 @@ class Settings:
     oclc_delay: float = 0.5
     oclc_api_base: str = "https://metadata.api.oclc.org/worldcat"
     oclc_token_url: str = "https://oauth.oclc.org/token"
+    enable_paused: bool = False
 
     @property
     def oclc_configured(self) -> bool:
@@ -129,4 +132,5 @@ def load_settings(env_file: Path | None = None) -> Settings:
         oclc_delay=max(oclc_delay, 0),
         oclc_api_base=(values.get("OCLC_API_BASE") or "https://metadata.api.oclc.org/worldcat").rstrip("/"),
         oclc_token_url=values.get("OCLC_TOKEN_URL") or "https://oauth.oclc.org/token",
+        enable_paused=values.get("ALMA_ENABLE_PAUSED_TOOLS", "").strip() == "1",
     )

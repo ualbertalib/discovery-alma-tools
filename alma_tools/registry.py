@@ -5,6 +5,7 @@ A tool is a subclass of Tool listed in TOOLS (bottom of this file). From its
 so a new tool needs no PHP. See docs/developer-guide.md.
 """
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -165,6 +166,26 @@ class Context:
     def environment_label(self) -> str:
         return ENVIRONMENT_LABELS.get(self.environment or "", "")
 
+    def rules(self, area: str) -> dict:
+        """The rules profile this run uses for an area: {"area", "profile", "version", "values"}.
+
+        The first call saves a copy in the run folder and later steps (e.g. "apply") use that
+        copy, so a run's check and its save use the same rules even if someone changes them in
+        between. The profile is the form's "profile" field, or the area's default."""
+        from . import rules
+        path = self.run.work / f"rules-{area}.json"
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        try:
+            name, values, version = rules.profile(self.settings, area, self.params.get("profile") or None)
+        except rules.RulesError as e:
+            raise ToolError(str(e)) from e
+        data = {"area": area, "profile": name, "version": version, "values": values}
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        return data
+
     def input_file(self, name: str) -> Path:
         return self.run.inputs / self.run.info["files"][name]
 
@@ -173,6 +194,17 @@ class Context:
 
 
 ENVIRONMENT_FIELD_NAME = "environment"
+PROFILE_FIELD_NAME = "profile"
+
+
+def profile_field(settings: Settings, area: str, extra: tuple[tuple[str, str], ...] = ()) -> Field:
+    """A form field to choose one of an area's rules profiles (the default first)."""
+    from . import rules
+    names = rules.profile_names(settings, area)
+    return Field(PROFILE_FIELD_NAME, "Rules profile", "select", required=False, default=names[0],
+                 choices=tuple((n, n + (" (default)" if i == 0 else "")) for i, n in enumerate(names)) + extra,
+                 help="The rules on the Rules page that this run uses. The default is right unless you're "
+                      "working on a project with its own rules.")
 
 
 class Tool:
@@ -188,12 +220,22 @@ class Tool:
                                   # and no environment choice: the tool decides which environments it uses
     writes_to_alma = False
     actions: tuple[str, ...] = ()     # method names that can be offered as buttons after the run
+    paused = ""          # if set, why the tool is switched off: it's hidden and refuses to run, unless
+                         # ALMA_ENABLE_PAUSED_TOOLS=1 (developers trying it out). The code stays as it is.
+
+    def available(self, settings: Settings) -> bool:
+        return not self.paused or settings.enable_paused
 
     def run(self, ctx: Context) -> Result:
         raise NotImplementedError
 
-    def manifest(self, environments: list[str]) -> dict:
-        fields = [f.manifest() for f in self.fields]
+    def form_fields(self, settings: Settings) -> tuple[Field, ...]:
+        """The form. Usually just `fields`; a tool whose form depends on the rules (e.g. a choice
+        of rules profile) builds it here."""
+        return self.fields
+
+    def manifest(self, environments: list[str], settings: Settings | None = None) -> dict:
+        fields = [f.manifest() for f in (self.form_fields(settings) if settings else self.fields)]
         if self.uses_alma and not self.requires_production:
             fields.append(Field(ENVIRONMENT_FIELD_NAME, "Alma environment", "select",
                                 default=environments[0] if environments else "",
@@ -216,7 +258,7 @@ def all_tools() -> dict[str, Tool]:
     from .tools.copy_records import CopyAuthorityToProduction, CopyAuthorityToSandbox, CopyBibToSandbox
     from .tools.frequency_change import FrequencyChange
     from .tools.issn_update import IssnUpdate
-    from .tools.oclc_to_alma import OclcBook, OclcEbookBatch, OclcJournal
+    from .tools.oclc_to_alma import OclcBook, OclcEbookBatch, OclcJournal, OclcPrintBatch
     from .tools.record_download import RecordDownload
     from .tools.title_change import TitleChange
     from .tools.unique_title_search import UniqueTitleSearch
@@ -224,7 +266,7 @@ def all_tools() -> dict[str, Tool]:
     tools = [BasicConnection(), RecordDownload(), BibValidator(), UniqueTitleSearch(), UrlRedirect(),
              CeasedTitle(), TitleChange(), IssnUpdate(), FrequencyChange(), BatchSets(),
              CopyBibToSandbox(), CopyAuthorityToSandbox(), CopyAuthorityToProduction(),
-             OclcBook(), OclcJournal(), OclcEbookBatch()]
+             OclcBook(), OclcJournal(), OclcEbookBatch(), OclcPrintBatch()]
     return {t.slug: t for t in tools}
 
 

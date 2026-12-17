@@ -18,6 +18,8 @@ from alma_tools.tools.issn_update import rebuild_022
 
 from helpers import BASE, mock_conf, new_run, result, run, run_path
 
+
+
 F008 = "850101c19859999xxumr p       0   a0eng  "      # 40 characters; 008/18-19 = "mr"
 assert len(F008) == 40
 
@@ -120,7 +122,7 @@ def test_ceased_edits():
     serials.add_362_ceased(r, "v. 10 (2024)")                 # twice: no second note
     assert me.get_control(r, "008")[6:15] == "d19852024"
     f260, f264 = me.fields(r, "260")[0], me.fields(r, "264")[0]
-    assert me.sub(f260, "3") == "v.1 (2015)-2024 :" and me.sub(f260, "c") == "[2015]-[2024]"
+    assert me.sub(f260, "3") == "v.1 (2015)-2024 :" and me.sub(f260, "c") == "[2015]-2024"
     assert me.sub(f264, "c") == "2015-2024"
     assert me.sub(me.first_field(r, "362"), "a") == "Began with v. 1 (2015); ceased with v. 10 (2024)."
 
@@ -154,20 +156,19 @@ def test_ceased_title_plans_then_saves(capsys, tmp_path):
                      "99300001": bib("99300001")})
     path = sheet(tmp_path, [["MMS ID", "Ceased date"], ["99100001", "v. 9 (2024)"], ["99200001", "2023"],
                             ["99300001", "no year"], ["99400001", "2020"]])
-    name = plan(capsys, "ceased_title", path, "skip_medline")
+    name = plan(capsys, "ceased_title", path)
     res = result(name)
     statuses = [r[2] for r in res["sections"][0]["rows"]]
-    assert statuses == ["Will change", "Skipped", "Skipped", "Problem"]
-    assert "MEDLINE" in res["sections"][0]["rows"][1][3]
+    assert statuses == ["Will change", "Will change", "Skipped", "Problem"]      # MEDLINE titles aren't skipped
     assert "+264 _1 $c 2015-2024" in res["sections"][1]["text"]
     assert alma.puts == []                                   # planning saves nothing
-    assert res["actions"][0]["name"] == "apply" and "1 record" in res["actions"][0]["label"]
+    assert res["actions"][0]["name"] == "apply" and "2 record" in res["actions"][0]["label"]
     assert (run_path(name) / "outputs" / "plan.xlsx").exists()
 
     assert run(name, step="apply") == EXIT_OK
-    assert alma.puts == ["99100001"]
+    assert alma.puts == ["99100001", "99200001"]
     assert me.get_control(alma.record("99100001"), "008")[6:15] == "d19852024"
-    assert result(name, "apply")["summary"] == "Saved 1 of 1 record(s) in Alma Sandbox."
+    assert result(name, "apply")["summary"] == "Saved 2 of 2 record(s) in Alma Sandbox."
     audit = [json.loads(line) for line in (run_path(name).parent / "audit.log").read_text().splitlines()]
     assert any(a.get("event") == "alma_write" and a["mms_id"] == "99100001" for a in audit)
     assert run(name, step="apply") != EXIT_OK                 # only once
@@ -185,7 +186,7 @@ def test_batch_skips_records_changed_since_the_plan(capsys, tmp_path):
 
 
 @responses.activate
-def test_ceased_title_without_options_ignores_medline_and_995(capsys, tmp_path):
+def test_ceased_title_ignores_medline_and_995(capsys, tmp_path):
     FakeAlma({"99200001": bib("99200001", df("510", [("a", "MEDLINE"), ("9", "1")]), df("995", [("d", "20200101")]))})
     name = plan(capsys, "ceased_title", sheet(tmp_path, [["MMS ID", "Ceased date"], ["99200001", "2023"]]))
     text = result(name)["sections"][1]["text"]
@@ -205,18 +206,17 @@ def test_title_change_links_both_records(capsys, tmp_path):
                    df("245", [("a", "New journal /")], "0", "0")),
     })
     path = sheet(tmp_path, [["Previous title MMS ID", "New title MMS ID", "Ceased date"], ["99100001", "99200001", "v. 4 (2024)"]])
-    name = plan(capsys, "title_change", path, "nlm_ui", "add_988")
+    name = plan(capsys, "title_change", path)
     assert run(name, step="apply") == EXIT_OK
     old, new = alma.record("99100001"), alma.record("99200001")
-    assert me.field_text(me.first_field(old, "785")) == "$t New journal $x 2222-2222 $w (DNLM)101000002"
-    assert me.field_text(me.first_field(new, "780")) == \
-        "$t Old journal $x 1111-1111 $w (DLC)sn 85001234 $w (OCoLC)123 $w (DNLM)8500001"
-    assert me.sub(me.first_field(old, "988"), "a") == "101000002"
-    assert me.sub(me.first_field(old, "995"), "d") == "20200101"         # 995 option not ticked
+    assert me.field_text(me.first_field(old, "785")) == "$t New journal $x 2222-2222"
+    assert me.field_text(me.first_field(new, "780")) == "$t Old journal $x 1111-1111 $w (DLC)sn 85001234 $w (OCoLC)123"
+    assert me.first_field(old, "988") is None                            # NLM's steps aren't offered
+    assert me.sub(me.first_field(old, "995"), "d") == "20200101"
     assert me.get_control(old, "008")[6] == "d"
 
     # Running the same spreadsheet again changes nothing.
-    again = plan(capsys, "title_change", path, "nlm_ui", "add_988")
+    again = plan(capsys, "title_change", path)
     assert result(again)["summary"].startswith("0 record(s) would change")
     assert result(again)["actions"] == []
 
@@ -248,21 +248,21 @@ def test_rebuild_022_print_and_electronic():
 
 
 @responses.activate
-def test_issn_update_by_nlm_ui(capsys, tmp_path):
-    alma = FakeAlma({"99100001": bib("99100001", df("035", [("9", "8904605")]), f006="m        d        "),
-                     "99200001": bib("99200001", df("035", [("9", "1")]))})
-    path = sheet(tmp_path, [["Issue", "NLM UI", "Title", "Print ISSN", "Electronic ISSN", "Linking ISSN"],
-                            ["ISSN", "8904605", "Academic medicine", "", "1938-808X", ""],
-                            ["ISSN", "8904605", "bad", "1938-80", "", ""],
-                            ["ISSN", "777", "missing", "1111-1111", "", ""]], "ISSN.csv")
-    name = plan(capsys, "issn_update", path, "by_nlm_ui", "stamp_995")
+def test_issn_update(capsys, tmp_path):
+    online = F008[:23] + "o" + F008[24:]
+    alma = FakeAlma({"99100001": bib("99100001", f008=online), "99200001": bib("99200001")})
+    path = sheet(tmp_path, [["MMS ID", "Title", "Print ISSN", "Electronic ISSN", "Linking ISSN"],
+                            ["99100001", "Academic medicine", "", "1938-808X", ""],
+                            ["99200001", "bad", "1938-80", "", ""], ["", "no id", "1111-1111", "", ""]], "ISSN.csv")
+    name = plan(capsys, "issn_update", path)
     rows = result(name)["sections"][0]["rows"]
     assert [r[2] for r in rows] == ["Will change", "Skipped", "Skipped"]
-    assert rows[0][3] == "MMS ID 99100001, electronic"
+    assert rows[0][3] == "electronic record"                                       # 008/23 o = online
     assert run(name, step="apply") == EXIT_OK
     r = alma.record("99100001")
-    assert me.field_text(me.first_field(r, "022")) == "$a 1938-808X $l 1938-808X"
-    assert me.sub(me.first_field(r, "995"), "a") == "AUTH"
+    assert [me.field_text(f) for f in me.fields(r, "022")] == ["$a 1938-808X"]
+    assert me.first_field(r, "023") is None and me.first_field(r, "776") is None    # no linking or print ISSN given
+    assert me.first_field(r, "995") is None
 
 
 # ---------------------------------------------------------------- Frequency Change
@@ -277,29 +277,28 @@ def test_closed_range(old_b, start, expected):
 def test_change_frequency_demotes_310_orders_321_and_sets_008():
     r = rec(bib("1", df("245", [("a", "T")]), df("310", [("a", "Quarterly"), ("b", "2010-")]),
                 df("321", [("a", "Annual"), ("b", "1985-2009")]), df("500", [("a", "n")])))
-    change_frequency(r, "Monthly", 2024, "m", "r", True, "Articles published as they become available.")
+    change_frequency(r, "Monthly", 2024, "m", "r")
     tags = [f.get("tag") for f in r.findall("datafield")]
-    assert tags == ["245", "310", "321", "321", "500", "515"]
+    assert tags == ["245", "310", "321", "321", "500"]                     # no 515 (UAL)
     assert [me.field_text(f) for f in me.fields(r, "310", "321")] == [
         "$a Monthly $b 2024-", "$a Annual $b 1985-2009", "$a Quarterly $b 2010-2023"]
     assert me.get_control(r, "008")[18:20] == "mr"
     # Again with the same frequency: no second 321.
-    change_frequency(r, "Monthly", 2024, "m", "r", False, "")
+    change_frequency(r, "Monthly", 2024, "m", "r")
     assert len(me.fields(r, "321")) == 2
 
 
 @responses.activate
 def test_frequency_change_end_to_end(capsys, tmp_path):
     alma = FakeAlma({"99100001": bib("99100001", df("310", [("a", "Monthly"), ("b", "2000-")]))})
-    path = sheet(tmp_path, [["MMS ID", "New Frequency", "Effective Year", "Continuous Publication", "Note Override",
-                             "Source URL"], ["99100001", "annual", "2024", "yes", "", ""],
-                            ["99100001", "fortnightly-ish", "2024", "", "", ""], ["99200001", "Annual", "24", "", "", ""]])
+    path = sheet(tmp_path, [["MMS ID", "New Frequency", "Effective Year", "Source URL"], ["99100001", "annual", "2024", ""],
+                            ["99100001", "fortnightly-ish", "2024", ""], ["99200001", "Annual", "24", ""]])
     name = plan(capsys, "frequency_change", path)
     assert [r[2] for r in result(name)["sections"][0]["rows"]] == ["Will change", "Skipped", "Skipped"]
     assert run(name, step="apply") == EXIT_OK
     r = alma.record("99100001")
     assert me.field_text(me.first_field(r, "310")) == "$a Annual $b 2024-"
-    assert me.sub(me.first_field(r, "515"), "a").endswith("compiled into annual volumes.")
+    assert me.first_field(r, "515") is None
     assert me.get_control(r, "008")[18:20] == "ar"
 
 
@@ -309,3 +308,43 @@ def test_non_spreadsheet_upload_refused(capsys, tmp_path):
     bad.write_text("hi")
     assert main(["new", "ceased_title", "--user", "alice", "--file", f"spreadsheet={bad}"]) != EXIT_OK
     assert "xlsx or .csv" in capsys.readouterr().out
+
+
+def test_frequency_rows_and_closed_ranges_arent_bracketed():
+    from alma_tools.tools.frequency_change import FREQUENCIES
+    assert FREQUENCIES["semimonthly"] == ("Semimonthly", "s", "x")              # left as NLM had it
+    assert FREQUENCIES["seven times a year"] == ("Seven times a year", "b", "x")
+    assert FREQUENCIES["eight issues a year"] == ("Eight issues a year", "b", "x")
+    assert FREQUENCIES["nine issues a year"] == ("Nine issues a year", "m", "x")
+    assert FREQUENCIES["12 times a year"] == ("12 times a year", "m", "x")
+    assert "10 issues/year" not in FREQUENCIES and "12 issues per year" not in FREQUENCIES     # replaced
+    r = rec(bib("1", df("264", [("c", "[2015]-")], ind2="1")))
+    serials.close_260_264(r, "2024")
+    assert me.sub(me.first_field(r, "264"), "c") == "[2015]-2024"
+
+
+def test_ual_issns_one_022_linking_in_023_other_format_in_776():
+    from alma_tools.tools.issn_update import ual_issns
+    p = rec(bib("1", df("022", [("a", "0000-0000"), ("l", "1234-5678"), ("y", "1938-808X"), ("2", "1")], ind1="0"),
+                df("022", [("a", "1938-808X")]), df("245", [("a", "Journal of things /")], "0", "0")))
+    ual_issns(p, "0889-325X", "1938-808X", "")
+    assert [(f.get("ind1"), me.field_text(f)) for f in me.fields(p, "022")] == [("0", "$a 0889-325X $2 1")]
+    assert [(f.get("ind1"), me.field_text(f)) for f in me.fields(p, "023")] == [("0", "$a 1234-5678")]   # old $l
+    assert [(f.get("ind1") + f.get("ind2"), me.field_text(f)) for f in me.fields(p, "776")] == [
+        ("08", "$i Online version: $t Journal of things $x 1938-808X")]
+    tags = [f.get("tag") for f in p.findall("datafield")]
+    assert tags.index("022") < tags.index("023") < tags.index("245") < tags.index("776")
+
+    # Again: nothing more is added; a linking ISSN from the spreadsheet replaces the 023's.
+    ual_issns(p, "0889-325X", "1938-808X", "2222-2222")
+    assert len(me.fields(p, "776")) == 1 and me.field_text(me.first_field(p, "023")) == "$a 2222-2222"
+
+
+def test_ual_issns_electronic_record_updates_its_print_776():
+    from alma_tools.tools.issn_update import ual_issns
+    e = rec(bib("2", df("022", [("a", "1938-808X")]),
+                df("776", [("i", "Print version:"), ("t", "Old"), ("x", "0000-0000")], "0", "8"), f006="m        d        "))
+    ual_issns(e, "0889-325X", "", "")
+    assert [me.field_text(f) for f in me.fields(e, "022")] == ["$a 1938-808X"]
+    assert [me.field_text(f) for f in me.fields(e, "776")] == ["$i Print version: $t Old $x 0889-325X"]
+    assert me.first_field(e, "023") is None

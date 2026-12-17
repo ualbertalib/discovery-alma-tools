@@ -17,6 +17,8 @@ Records:
     MMS ID 990000000000999                       answers "not found"
     Authority 9810000000001                      Osler, William (Copy Authority tools)
     Set 9000001                                  a bib set with the first 25 records (Batch Alma Sets)
+    Libraries HSS and BSJ, each with locations stacks and ref; material types BOOK and SCORE; item
+    policy NOLOAN; item barcodes 31621000000001 and ...002 are in use (OCLC to Alma holdings and items)
 The catalog search (SRU) is at http://127.0.0.1:8098/view/sru/01FAKE_INST and searches 245 $a,
 020 and 022. Saving or creating anything prints what happened. Never point a real server at this.
 """
@@ -38,6 +40,9 @@ from alma_tools import marc  # noqa: E402
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8098
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "bib_validator_regression"
 F008 = "850101c19859999xxumr p       0   a0eng  "
+LIBRARIES = {"HSS": "Rutherford Humanities & Social Sciences", "BSJ": "Bibliothèque Saint-Jean"}
+CODE_TABLES = {"PhysicalMaterialType": {"BOOK": "Book", "SCORE": "Score"}, "ItemPolicy": {"NOLOAN": "No loan"}}
+USED_BARCODES = {"31621000000001", "31621000000002"}
 
 
 def wrap(mms: str, record: str) -> str:
@@ -176,6 +181,24 @@ class Handler(BaseHTTPRequestHandler):
                                                       "total_record_count": len(s["members"])}), "application/json")
                 return self.send(200, json.dumps({"id": parts[2], "name": s["name"], "content": {"value": s["content"]},
                                                   "number_of_members": {"value": len(s["members"])}}), "application/json")
+            if parts == ["conf", "libraries"]:
+                return self.send(200, json.dumps({"library": [{"code": c, "name": n} for c, n in LIBRARIES.items()]}),
+                                 "application/json")
+            if parts[:2] == ["conf", "libraries"] and parts[3:] == ["locations"]:
+                if parts[2] not in LIBRARIES:
+                    return self.send(400, NOT_FOUND.format(what=f"library {parts[2]}"))
+                return self.send(200, json.dumps({"location": [{"code": "stacks", "name": "Stacks"},
+                                                               {"code": "ref", "name": "Reference"}]}), "application/json")
+            if parts[:2] == ["conf", "code-tables"] and len(parts) == 3 and parts[2] in CODE_TABLES:
+                return self.send(200, json.dumps({"row": [{"code": c, "description": n}
+                                                          for c, n in CODE_TABLES[parts[2]].items()]}), "application/json")
+            if parts == ["items"] and "item_barcode" in q:
+                barcode = q["item_barcode"][0]
+                used = barcode in USED_BARCODES or any(f"<barcode>{barcode}</barcode>" in i for h in d["holdings"].values()
+                                                       for v in h.values() for i in v["items"].values())
+                if used:
+                    return self.send(302, "")
+                return self.send(400, NOT_FOUND.format(what=f"No items found for barcode {barcode}"))
             if parts == ["bibs"] and "other_system_id" in q:
                 ui = q["other_system_id"][0]
                 hits = [b for b in d["bibs"].values() if f'<subfield code="9">{ui}</subfield>' in b]
@@ -209,6 +232,19 @@ class Handler(BaseHTTPRequestHandler):
                 if len(rest) == 2 and rest[0] == "portfolios" and rest[1] in ports:
                     return self.send(200, ports[rest[1]])
             return self.send(400, NOT_FOUND.format(what=url.path))
+
+    # ------------------------------------------------------------ DELETE (a holding, when its item failed)
+
+    def do_DELETE(self):
+        parts, _ = self.route()
+        env = self.env()
+        with LOCK:
+            holdings = DATA[env]["holdings"]
+            if len(parts) == 4 and parts[0] == "bibs" and parts[2] == "holdings" and parts[3] in holdings.get(parts[1], {}):
+                del holdings[parts[1]][parts[3]]
+                print(f"[{env}] deleted holding {parts[3]} on bib {parts[1]}", flush=True)
+                return self.send(204, "")
+            return self.send(400, NOT_FOUND.format(what=self.path))
 
     # ------------------------------------------------------------ PUT (save a bib)
 
@@ -255,6 +291,9 @@ class Handler(BaseHTTPRequestHandler):
                 mms = new_id("9977")
                 root = ET.fromstring(body)
                 ET.SubElement(root, "mms_id").text = mms
+                f001 = root.find("record/controlfield[@tag='001']")      # Alma puts the MMS ID in the 001
+                if f001 is not None:
+                    f001.text = mms
                 d["bibs"][mms] = ET.tostring(root, encoding="unicode")
                 print(f"[{env}] created bib {mms}: {marc.first_subfield(marc.record_from_bib(body), '245', 'a')}", flush=True)
                 return self.send(200, d["bibs"][mms])

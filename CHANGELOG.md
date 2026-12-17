@@ -4,6 +4,26 @@ Alma Tools releases (`alma_tools/` and `web/`). NLM's original scripts in the ot
 Each release is a git tag (`v0.1.0`); the server installs a tag with `requirements.lock` (see docs/server-installation.md).
 An entry says when `.env` needs a new or changed setting.
 
+## Unreleased
+
+Cataloguers' answers (December 2026) put in place.
+
+- **Rules page:** the Bib Validator's and the OCLC tools' rules are settings staff change themselves, in named profiles
+  (default "UAL"), with history and restore. Stored in `runs/rules.json` and `runs/rules_history/`.
+- **Bib Validator:** the UAL profile by default (NLM-only checks off, 999 ignored, 040 $b reported, subject and genre
+  indicator checks, required vocabularies, "if … then …" checks, field removals); NLM's rules unchanged as a choice.
+- **OCLC to Alma:** scoring, languages, field removals and the 090 call number come from the rules; ISBN qualifiers are
+  ignored; a holding is only made with an item (barcode, library, location, material type, item policy, statistics
+  note, receiving date), checked with Alma first and undone if the item fails. The old shelving-scheme field is gone.
+- **New tool:** OCLC to Alma – Print batch.
+- **Serials tools** changed as the Serials cataloguers asked: no NLM options; `[2015]-` closes as `[2015]-2024`;
+  008/23 o counts as online; ISSN Update keeps one 022 and puts the linking ISSN in 023 0_ and the other format's
+  ISSN in 776; Frequency Change has new six-to-eight and nine-to-12 issues a year rows (replacing NLM's six and
+  10/11/12 rows) and no longer adds 515 notes, so its spreadsheet loses the Continuous Publication and Note
+  Override columns.
+- **Switching a tool off for a while:** `Tool.paused` hides and refuses a tool (none are paused now).
+- `.env`: optional `ALMA_ENABLE_PAUSED_TOOLS=1` for developers only. No other new settings.
+
 ## 0.1.0 (not tagged yet)
 
 First release, for a pilot in the Alma Sandbox.
