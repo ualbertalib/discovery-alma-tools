@@ -4,7 +4,7 @@ Alma Tools releases (`alma_tools/` and `web/`). NLM's original scripts in the ot
 Each release is a git tag (`v0.1.0`); the server installs a tag with `requirements.lock` (see docs/server-installation.md).
 An entry says when `.env` needs a new or changed setting.
 
-## Unreleased
+## 0.1.1 (2026-12-17)
 
 - **Active Directory access:** `ALMA_ACCESS=ad` in `.env` lets in everyone Apache lets through, for when an AD group
   on the Alma Tools folder decides who gets in; the Users page is then switched off. The default (`list`) is unchanged.
