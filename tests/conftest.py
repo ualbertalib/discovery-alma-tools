@@ -15,6 +15,7 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("ALMA_RUNS_DIR", str(tmp_path / "runs"))
     monkeypatch.setenv("ALMA_SANDBOX_KEY", "sandbox-key")
     monkeypatch.setenv("ALMA_OWNERS", "alice,bob,produser")
+    monkeypatch.setenv("ALMA_ACCESS", "list")      # most tests check who gets in; the AD default has its own tests
     return tmp_path
 
 

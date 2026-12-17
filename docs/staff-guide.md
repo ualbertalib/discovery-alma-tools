@@ -17,15 +17,15 @@ Alma Tools asks Alma which environment each API key really belongs to. If a key 
 
 ## Who can use Alma Tools
 
-The **Users** page lists everyone who can use Alma Tools, at one of three levels:
+Who can use Alma Tools is decided by an Active Directory group on each server: IT adds or removes people in the group, and there's no Users page.
+
+If a server is set up without the group, its **Users** page lists everyone who can use Alma Tools, at one of three levels:
 
 - **Users** can use every tool.
 - **Admins** can also add people, make them admins, make admins back into users, and remove people.
 - **Owners** are set by the server administrator. They can do everything an admin can, and can't be changed on the page.
 
 Nobody can change their own access. Every change is recorded with who made it. To give a colleague access, ask any admin; type their campus username exactly as sign-in shows it (for example their CCID).
-
-If the server uses an Active Directory group for Alma Tools, there's no Users page: everyone in the group can use Alma Tools, and IT adds or removes people in the group.
 
 ## Tools that change Alma
 
