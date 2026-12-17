@@ -14,7 +14,7 @@ Alma Tools is installed the same way as csu-textbook-adoptions: Apache serves th
 cd /opt
 git clone <repository> alma-tools
 cd alma-tools
-git checkout v0.1.0             # a release tag (see CHANGELOG.md), never an untagged branch
+git checkout v0.1.1             # the latest release tag (see CHANGELOG.md), never an untagged branch
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.lock      # the exact library versions the release was tested with
 cp .env.example .env            # then fill in the Sandbox key and ALMA_OWNERS
@@ -103,4 +103,4 @@ Run folders hold uploaded spreadsheets and copies of records. Nothing deletes th
 find /opt/alma-tools/runs -mindepth 1 -maxdepth 1 -name '20*' -type d -mtime +90 -exec rm -rf {} +
 ```
 
-Keep `runs/audit.log` and `runs/users.json` (the people added on the Users page); back them up with the rest of the server.
+Keep `runs/audit.log`, `runs/users.json` (the people added on the Users page), `runs/rules.json` and `runs/rules_history/` (the cataloguers' settings on the Rules page, and their history); back them up with the rest of the server. The `find` above only removes run folders (named `20...`), never these.
