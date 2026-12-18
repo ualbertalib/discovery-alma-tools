@@ -4,6 +4,15 @@ Alma Tools releases (`alma_tools/` and `web/`). NLM's original scripts in the ot
 Each release is a git tag (`v0.1.0`); the server installs a tag with `requirements.lock` (see docs/server-installation.md).
 An entry says when `.env` needs a new or changed setting.
 
+## 0.1.4 (2026-12-18)
+
+- **Records linked to the Community Zone** (e.g. from SFX) are no longer offered for saving: Alma answers "saved" to
+  changes to them but keeps nothing. The Bib Validator still shows the corrections that would be needed and explains
+  why there's no save button; the spreadsheet tools skip them.
+- **After every save**, the Bib Validator and the spreadsheet tools check that Alma's copy of the record has the
+  changes, and say so (in red, listing them) if it doesn't. The audit log records any changes Alma didn't keep.
+- No `.env` changes.
+
 ## 0.1.3 (2026-12-17)
 
 - **`ALMA_ACCESS=ad` is now the default:** an Active Directory group in Apache decides who gets in, and the Users page

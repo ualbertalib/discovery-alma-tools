@@ -138,6 +138,40 @@ def test_bib_validator_apply_refuses_if_record_changed(capsys):
     assert not [c for c in responses.calls if c.request.method == "PUT"]
 
 
+def cz_linked(bib):
+    return bib.replace(f"<mms_id>{MMS}</mms_id>",
+                       f'<mms_id>{MMS}</mms_id><linked_record_id type="CZ">992550000000095947</linked_record_id>', 1)
+
+
+@responses.activate
+def test_bib_validator_offers_no_save_for_community_zone_records(capsys):
+    mock_conf()
+    responses.get(f"{BASE}/bibs/{MMS}", body=cz_linked(bib_for(FIXTURE.read_text(encoding="utf-8"))))
+    name = new_run(capsys, "bib_validator", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_OK
+    r = open_run(load_settings(), name).result()
+    assert r["actions"] == [] and "Community Zone" in r["summary"]
+    assert any(s["title"] == "Corrections that would be needed" for s in r["sections"])
+    assert run(name, step="apply") == EXIT_INPUT                              # not offered, so refused
+
+
+@responses.activate
+def test_bib_validator_says_so_when_alma_doesnt_keep_the_changes(capsys, tmp_path):
+    mock_conf()
+    bib = bib_for(FIXTURE.read_text(encoding="utf-8"))
+    responses.get(f"{BASE}/bibs/{MMS}", body=bib)
+    name = new_run(capsys, "bib_validator", "--user", "alice", "--set", f"mms_id={MMS}")
+    assert run(name) == EXIT_OK
+    responses.put(f"{BASE}/bibs/{MMS}", body=bib)                             # "saved", but nothing changed
+    assert run(name, step="apply") == EXIT_FAILED
+    r = open_run(load_settings(), name).result("apply")
+    assert "doesn't have" in r["summary"] and "Saved" not in r["summary"]
+    unkept = next(s for s in r["sections"] if s["title"] == "Changes Alma didn't keep")["text"]
+    assert "+041 1_ $a swe $h h value" in unkept
+    audit = [json.loads(line) for line in (tmp_path / "runs" / "audit.log").read_text().splitlines()]
+    assert next(a for a in audit if a.get("event") == "alma_write")["unkept"]
+
+
 # ---------------------------------------------------------------- url redirect
 
 

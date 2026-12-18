@@ -46,6 +46,7 @@ class FakeAlma:
     def __init__(self, records):
         self.store = dict(records)
         self.puts = []
+        self.ignore = set()          # MMS IDs whose saves Alma answers "OK" to but doesn't keep (e.g. CZ-linked)
         mock_conf()
         responses.add_callback(responses.GET, re.compile(rf"{BASE}/bibs/\d+"), callback=self.get)
         responses.add_callback(responses.PUT, re.compile(rf"{BASE}/bibs/\d+"), callback=self.put)
@@ -59,7 +60,8 @@ class FakeAlma:
 
     def put(self, request):
         mms = request.path_url.split("/")[-1].split("?")[0]
-        self.store[mms] = request.body.decode() if isinstance(request.body, bytes) else request.body
+        if mms not in self.ignore:
+            self.store[mms] = request.body.decode() if isinstance(request.body, bytes) else request.body
         self.puts.append(mms)
         return 200, {"Content-Type": "application/xml"}, self.store[mms]
 
@@ -348,3 +350,20 @@ def test_ual_issns_electronic_record_updates_its_print_776():
     assert [me.field_text(f) for f in me.fields(e, "022")] == ["$a 1938-808X"]
     assert [me.field_text(f) for f in me.fields(e, "776")] == ["$i Print version: $t Old $x 0889-325X"]
     assert me.first_field(e, "023") is None
+
+
+@responses.activate
+def test_batch_skips_community_zone_records_and_reports_unkept_changes(capsys, tmp_path):
+    cz = bib("99300001").replace("<mms_id>99300001</mms_id>",
+                                 '<mms_id>99300001</mms_id><linked_record_id type="CZ">9925500</linked_record_id>')
+    alma = FakeAlma({"99100001": bib("99100001"), "99200001": bib("99200001"), "99300001": cz})
+    path = sheet(tmp_path, [["MMS ID", "Ceased date"], ["99100001", "2024"], ["99200001", "2024"], ["99300001", "2024"]])
+    name = plan(capsys, "ceased_title", path)
+    rows = result(name)["sections"][0]["rows"]
+    assert [r[2] for r in rows] == ["Will change", "Will change", "Skipped"] and "Community Zone" in rows[2][3]
+
+    alma.ignore.add("99200001")                        # Alma answers "saved" but keeps the old record
+    assert run(name, step="apply") == EXIT_FAILED      # one record failed
+    out = result(name, "apply")
+    assert [r[2] for r in out["sections"][0]["rows"]] == ["Saved", "Failed"]
+    assert "doesn't have these changes" in out["sections"][0]["rows"][1][3] and "1 failed" in out["summary"]

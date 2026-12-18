@@ -34,6 +34,9 @@ Tools marked **can change Alma** never save straight away:
 1. The first step only reads and checks. The page shows what would change, with removed lines in red (`-`) and added lines in green (`+`).
 2. To save, tick **Yes, I've checked the changes above** and press the red button.
 3. Just before saving, the tool reads the record again. If someone changed it in Alma in the meantime, nothing is saved, and you're asked to run the check again.
+4. After saving, the tool compares Alma's copy of the record with the changes. If Alma answered "saved" but didn't keep some of them, the page says so in red and lists them.
+
+**Records linked to the Community Zone** (for example records that came from SFX) can't be changed this way: their fields come from the Community Zone, and Alma doesn't keep changes made to them in our catalogue. The tools still check them and show the corrections that would be needed, but offer no save button (the spreadsheet tools skip them).
 
 Only the person who ran the check can save its changes, and only once. Every save is recorded in the audit log with your name.
 
