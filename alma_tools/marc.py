@@ -110,6 +110,42 @@ def changes(before_xml: str, after_xml: str) -> list[str]:
     return [line for line in diff if line[:1] in "+-" and not line.startswith(("+++", "---"))]
 
 
+CZ_LINKED = ("This record is linked to the Community Zone: its fields come from the Community Zone, and Alma "
+             "doesn't keep changes made to them in our catalogue (it answers \u201csaved\u201d but nothing changes). "
+             "To correct it, the record would first have to be unlinked from the Community Zone, a cataloguing "
+             "decision, or the problem reported to Ex Libris.")
+
+
+def linked_zone(bib_xml: str | bytes) -> str:
+    """ "CZ" or "NZ" if Alma's <bib> says the record is linked to the Community or Network Zone, else ""."""
+    el = ET.fromstring(bib_xml).find("linked_record_id")
+    return (el.get("type") or "").strip().upper() if el is not None and (el.text or "").strip() else ""
+
+
+def _comparable(line: str) -> str:
+    """A field line without what Alma recomputes on save (the leader's record length and base address)."""
+    if line.startswith("LDR    ") and len(line) >= 7 + 17:
+        ldr = line[7:]
+        return "LDR    " + "     " + ldr[5:12] + "     " + ldr[17:]
+    return line
+
+
+def unkept_changes(before_xml: str, sent_xml: str, saved_bib_xml: str | bytes) -> list[str]:
+    """The planned changes (before -> sent) that Alma's saved copy doesn't have, as "- " / "+ " lines.
+    Empty when Alma kept every change. Fields Alma changes by itself (005, the leader's lengths) and
+    fields that weren't part of the change are ignored."""
+    from collections import Counter
+    sent = Counter(_comparable(line) for line in field_lines(sent_xml))
+    saved = Counter(_comparable(line) for line in field_lines(record_from_bib(saved_bib_xml)))
+    unkept, seen = [], set()
+    for line in changes(before_xml, sent_xml):
+        field = _comparable(line[1:])
+        if field not in seen and sent[field] != saved[field]:
+            seen.add(field)
+            unkept.append(line)
+    return unkept
+
+
 def fields_changed(diff: list[str]) -> str:
     """ "1 field" / "3 fields": how many fields a list of - / + lines touches."""
     n = max(sum(1 for d in diff if d.startswith("-")), sum(1 for d in diff if d.startswith("+")))

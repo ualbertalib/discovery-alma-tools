@@ -127,6 +127,9 @@ class BibValidator(Tool):
         c = check(record, values)
         about = [("MMS ID", mms_id), ("Title", title), ("Environment", ctx.environment_label),
                  ("Rules", rules_label)]
+        cz = marc.linked_zone(bib) == "CZ"
+        if cz:
+            about.append(("Linked to", "the Community Zone: corrections can't be saved here"))
         if not c["should_validate"]:
             return (Result(summary="This record is skipped by the validator's rules, so it wasn't checked.")
                     .pairs("Record", about).items("Notes", c["errors"]))
@@ -142,7 +145,11 @@ class BibValidator(Tool):
         result.pairs("Record", about)
         result.items(f"Can be fixed automatically ({len(c['auto'])})", c["auto"])
         result.items(f"Needs a cataloger ({len(c['manual'])})", c["manual"])
-        if diff:
+        if diff and cz:
+            result.summary += " The record is linked to the Community Zone, so the corrections can't be saved here."
+            result.text("Corrections that would be needed", "\n".join(diff))
+            result.items("Why there's no save button", [marc.CZ_LINKED])
+        elif diff:
             result.text("What would change in the record", "\n".join(diff))
             still = [m for m in c["remaining"]]
             result.items("Still to review after the automatic fixes", still, empty="Nothing")
@@ -159,6 +166,8 @@ class BibValidator(Tool):
         client = ctx.client()          # the key check is renewed if the key changed since the run
         ctx.log(f"Reading bib {mms_id} again to check it hasn't changed...")
         current = client.get_bib(mms_id)
+        if marc.linked_zone(current) == "CZ":
+            raise ToolError("Nothing was saved. " + marc.CZ_LINKED)
         if marc.record_from_bib(current) != marc.record_from_bib(original):
             raise ToolError("The record has changed in Alma since it was checked, so nothing was saved. "
                             "Run the Bib Validator again to check the current version.")
@@ -166,8 +175,16 @@ class BibValidator(Tool):
         ctx.log(f"Saving the corrected record to Alma {ctx.environment_label}...")
         saved = client.put_bib(mms_id, marc.bib_with_record(current, corrected))
         diff = changes(marc.record_from_bib(original), corrected)
+        unkept = marc.unkept_changes(marc.record_from_bib(original), corrected, saved)
         audit(ctx.settings, user=ctx.user, tool=self.slug, run=ctx.run.name, step="apply",
-              environment=ctx.environment, event="alma_write", action="PUT bib", mms_id=mms_id, changes=diff)
+              environment=ctx.environment, event="alma_write", action="PUT bib", mms_id=mms_id, changes=diff,
+              unkept=unkept)
+        if unkept:
+            ctx.log("Alma answered, but its saved copy doesn't have all the changes.")
+            return (Result(ok=False, summary=f"Alma accepted the save, but its copy of the record doesn't have "
+                                             f"{marc.fields_changed(unkept)} of the changes. Check the record in Alma.")
+                    .text("Changes Alma didn't keep", "\n".join(unkept))
+                    .text("What was sent", "\n".join(diff)))
 
         after = check(marc.record_from_bib(saved), self.rules(ctx)[1])
         ctx.log("Saved.")

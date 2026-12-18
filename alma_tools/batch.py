@@ -147,6 +147,8 @@ class Book:
         if mms_id not in self.bibs:
             self.log(f"  reading bib {mms_id}")
             bib_xml = self.client.get_bib(mms_id)
+            if marc.linked_zone(bib_xml) == "CZ":
+                raise Skip(f"Bib {mms_id} is linked to the Community Zone, so Alma won't keep changes to it.")
             self.originals[mms_id] = bib_xml
             self.bibs[mms_id] = marcedit.parse_bib(bib_xml)[0]
         if self._snapshot is not None and mms_id not in self._snapshot:
@@ -300,12 +302,17 @@ class BatchTool(Tool):
                 if marc.record_from_bib(current) != marc.record_from_bib(original):
                     status, message = "skipped", "Changed in Alma since the check; run the tool again for this record."
                 else:
-                    client.put_bib(mms_id, marc.bib_with_record(current, new_record))
+                    saved = client.put_bib(mms_id, marc.bib_with_record(current, new_record))
                     diff = marc.changes(marc.record_from_bib(original), new_record)
+                    unkept = marc.unkept_changes(marc.record_from_bib(original), new_record, saved)
                     audit(ctx.settings, user=ctx.user, tool=self.slug, run=ctx.run.name, step="apply",
                           environment=ctx.environment, event="alma_write", action="PUT bib", mms_id=mms_id,
-                          changes=diff)
-                    status, message = "saved", ""
+                          changes=diff, unkept=unkept)
+                    if unkept:
+                        status, message = "failed", ("Alma answered, but its copy doesn't have these changes: "
+                                                     + "; ".join(unkept))
+                    else:
+                        status, message = "saved", ""
             except (AlmaError, ValueError) as e:
                 status, message = "failed", str(e)
             done[status] += 1
