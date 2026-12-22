@@ -205,7 +205,7 @@ page_start('Rules', $user, '<style>
             $rows[] = [];       // blank rows for adding
         } ?>
     <table class="rules">
-      <tr><?php foreach ($s['columns'] as $c): ?><th title="<?= h($c['help']) ?>"><?= h($c['label']) ?><?= $c['help'] !== '' ? ' <span class="muted">ⓘ</span>' : '' ?></th><?php endforeach; ?><th>Remove</th></tr>
+      <tr><?php foreach ($s['columns'] as $c): ?><th title="<?= h($c['help']) ?>"><?= h($c['label']) ?><?= $c['help'] !== '' ? ' <span class="muted">ⓘ</span>' : '' ?></th><?php endforeach; ?><th title="Tick, then save, to delete this row">Delete rule</th></tr>
 <?php   foreach ($rows as $i => $row): ?>
       <tr><?php foreach ($s['columns'] as $c):
             $key = "$n.$i.{$c['name']}"; ?>
