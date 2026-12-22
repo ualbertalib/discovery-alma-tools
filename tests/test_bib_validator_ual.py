@@ -2,6 +2,9 @@
 
 import json
 
+import pytest
+from xml.etree import ElementTree as ET
+
 import responses
 
 from alma_tools import rules
@@ -148,3 +151,51 @@ def test_655_with_first_indicator_blank_has_one_a():
     assert has(check(two, UAL)["manual"], "1st indicator blank but more than one $a")
     one = record(LCSH, df("655", [("a", "Maps.")], ind2="0"))
     assert not has(check(one, UAL)["manual"], "more than one $a")
+
+
+def f008_with(**at):
+    """F008 with positions changed, e.g. f008_with(b24="b", b22="j")."""
+    text = list(F008)
+    for key, value in at.items():
+        start = int(key[1:])
+        text[start:start + len(value)] = value
+    return "".join(text)
+
+
+def test_the_cataloguers_008_checks():
+    msgs = lambda *fields, f008=F008, leader="00000cam a2200000 i 4500": check(
+        record(LCSH, *fields, f008=f008, leader=leader), UAL)["manual"]
+    # bibliographies: 008/24-27 b <-> 504, both ways
+    assert has(msgs(f008=f008_with(b24="b   ")), 'so the record should have a 504')
+    assert has(msgs(df("504", [("a", "Bibliography: p. 200-210.")])), 'so it should have 008/24-27 containing "b"')
+    nlm_fixes = check(record(LCSH, df("504", [("a", "Includes bibliographical references.")])), UAL)  # NLM sets 008/24 b
+    assert not has(nlm_fixes["manual"], "504") and has(nlm_fixes["auto"], "504")
+    assert not has(msgs(df("504", [("a", "Includes index.")]), f008=f008_with(b24="b   ")), "504")
+    # comics: 008/24-27 6 <-> any 6XX $v containing "comic", both ways
+    comic = df("650", [("a", "Superheroes"), ("v", "Comic books, strips, etc.")], ind2="0")
+    assert has(msgs(f008=f008_with(b24="6   ")), '6XX $v containing "comic"')
+    assert has(msgs(comic), 'so it should have 008/24-27 containing "6"')
+    assert not has(msgs(comic, f008=f008_with(b24="6   ")), "comic")
+    # illustrations: 008/18-21 a -> 300 $b, one way only
+    assert has(msgs(f008=f008_with(b18="a   ")), "so the record should have a 300 $b")
+    assert not has(msgs(df("300", [("a", "200 pages :"), ("b", "illustrations")])), "008/18-21")
+    # maps: 008/18-21 b <-> 300 $b containing "map", both ways
+    assert has(msgs(df("300", [("a", "200 pages :"), ("b", "illustrations, maps")])), '008/18-21 containing "b"')
+    # juvenile audiences: 008/22 a, b, c, d or j -> a 6XX $v containing "juvenile", one way only
+    for code in "abcdj":
+        assert has(msgs(f008=f008_with(b22=code)), f'008/22 is "{code}", so the record should have 6XX $v containing')
+    juv = df("650", [("a", "Cats"), ("v", "Juvenile fiction.")], ind2="1")
+    assert not has(msgs(juv, f008=f008_with(b22="j")), "juvenile")
+    assert not has(msgs(juv), "008/22")
+    # only books (Leader/06 a or t)
+    assert not has(msgs(f008=f008_with(b24="b   "), leader="00000cem a2200000 i 4500"), "504")
+
+
+def test_places_can_use_x_for_data_fields():
+    from alma_tools import fieldrules as fr
+    rec = ET.fromstring(record(df("651", [("a", "Alberta"), ("v", "Maps.")], ind2="0")))
+    assert fr.Condition.make("6XX $v", "contains", "map").true_for(rec)
+    assert not fr.Condition.make("65X $v", "is", "Atlases").true_for(rec)
+    for bad in ("00X", "6XX/01"):
+        with pytest.raises(ValueError):
+            fr.Place.parse(bad)

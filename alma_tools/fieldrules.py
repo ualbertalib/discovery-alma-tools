@@ -37,7 +37,7 @@ CONDITION_TESTS = ("exists", "is", "contains", "starts with")
 CONDITION_TEST_LABELS = (("exists", "exists"), ("is", "is"), ("contains", "contains"), ("starts with", "starts with"))
 
 TAG_PATTERN_RE = re.compile(r"^[0-9Xx]{3}\Z")
-PLACE_RE = re.compile(r"^\s*(LDR|Leader|\d{3})\s*(?:/\s*(\d{1,2})(?:\s*-\s*(\d{1,2}))?)?\s*(?:\$\s*([a-z0-9]))?\s*\Z",
+PLACE_RE = re.compile(r"^\s*(LDR|Leader|\d[\dXx]{2})\s*(?:/\s*(\d{1,2})(?:\s*-\s*(\d{1,2}))?)?\s*(?:\$\s*([a-z0-9]))?\s*\Z",
                       re.IGNORECASE)
 
 
@@ -168,11 +168,14 @@ class Place:
     def parse(cls, text: str) -> "Place":
         m = PLACE_RE.match(text or "")
         if not m:
-            raise ValueError(f"“{text}” isn't a place in the record: use e.g. Leader/06, 008/24-27, 502 or 655 $a.")
-        tag = "LDR" if m.group(1).upper() in ("LDR", "LEADER") else m.group(1)
+            raise ValueError(f"“{text}” isn't a place in the record: use e.g. Leader/06, 008/24-27, 502, 655 $a "
+                             "or 6XX $v.")
+        tag = "LDR" if m.group(1).upper() in ("LDR", "LEADER") else m.group(1).upper()
+        if "X" in tag and (tag.startswith("00") or m.group(2) is not None):
+            raise ValueError(f"“{text}”: X (any digit) only works for data fields (010-999), e.g. 6XX $v.")
         start = int(m.group(2)) if m.group(2) is not None else None
         end = int(m.group(3)) if m.group(3) is not None else start
-        control = tag == "LDR" or tag < "010"
+        control = tag == "LDR" or "X" not in tag and tag < "010"
         if control and m.group(4):
             raise ValueError(f"“{text}”: the leader and control fields have no subfields; give positions, e.g. 008/24-27.")
         if not control and start is not None:
@@ -183,7 +186,7 @@ class Place:
 
     @property
     def control(self) -> bool:
-        return self.tag == "LDR" or self.tag < "010"
+        return self.tag == "LDR" or "X" not in self.tag and self.tag < "010"
 
     def label(self) -> str:
         name = "Leader" if self.tag == "LDR" else self.tag
@@ -199,7 +202,7 @@ class Place:
             if self.tag == "LDR" and kind == "leader" or kind == "controlfield" and el.get("tag") == self.tag:
                 text = el.text or ""
                 out.append(text if self.start is None else text[self.start:self.end + 1])
-            elif kind == "datafield" and el.get("tag") == self.tag:
+            elif kind == "datafield" and tag_matches(self.tag, el.get("tag") or ""):
                 if self.code:
                     out += subfield_values(el, self.code)
                 else:

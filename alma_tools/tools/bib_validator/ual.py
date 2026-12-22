@@ -68,6 +68,12 @@ def _check_vocab_row(row: dict) -> dict:
     return {} if row.get("label") else {"label": "Give the vocabulary a name (e.g. LCSH)."}
 
 
+def _match(if_place, if_test, if_value, then_place, then_test, then_value, both_ways, leader06=("a", "t")) -> dict:
+    return {"leader06": list(leader06), "leader07": [], "if_place": if_place, "if_test": if_test, "if_value": if_value,
+            "then_place": then_place, "then_test": then_test, "then_value": then_value, "both_ways": both_ways,
+            "message": ""}
+
+
 GENRE_CODES = ["lcgft", "rvmgf", "aat", "rbmscv", "homoit"]       # 655 _7 $2 kept in records from OCLC too
 RB_GENRE_CODES = ["rbbin", "rbgenr", "rbpap", "rbpri", "rbprov", "rbpub", "rbtyp"]   # accepted in our records only
 # 6XX that are removed with 2nd indicator 7 whatever their $2 (Fairfax, 2026-12-22): only 655 _7 with an
@@ -117,7 +123,7 @@ AREA = Area(
                          Column("both_ways", "Both ways", "flag"),
                          Column("message", "Message (optional)", width="10em")),
                 check_row=_check_match_row,
-                help="Places: Leader/06, 008/24-27, 502, 655 $a. “is” ignores capitals and a final period; "
+                help="Places: Leader/06, 008/24-27, 502, 655 $a, 6XX $v (X = any digit). “is” ignores capitals and a final period; "
                      "“_” is a blank in the leader and 00X fields. “Both ways” also reports the Then without the If."),
         Setting("removals", "Fields to remove or report", "table",
                 columns=FIELD_RULE_COLUMNS + (
@@ -142,13 +148,15 @@ AREA = Area(
                 {"label": "LCSH", "languages": [], "ind2": ["0"], "genre_codes": ["lcgft"]},
                 {"label": "RVM", "languages": ["fre"], "ind2": ["6"], "genre_codes": ["rvmgf"]},
             ],
+            # The cataloguer's checks (validator008checks.xlsx, 2026-12-21), for books (Leader/06 a, t).
             "matches": [
-                {"leader06": [], "leader07": [], "if_place": "008/24-27", "if_test": "contains", "if_value": "m",
-                 "then_place": "655 $a", "then_test": "is", "then_value": "Academic theses", "both_ways": True,
-                 "message": ""},
-                {"leader06": [], "leader07": [], "if_place": "008/24-27", "if_test": "contains", "if_value": "m",
-                 "then_place": "502", "then_test": "exists", "then_value": "", "both_ways": True, "message": ""},
-            ],
+                _match("008/24-27", "contains", "m", "655 $a", "is", "Academic theses", True),
+                _match("008/24-27", "contains", "m", "502", "exists", "", True),
+                _match("008/24-27", "contains", "b", "504", "exists", "", True),
+                _match("008/24-27", "contains", "6", "6XX $v", "contains", "comic", True),
+                _match("008/18-21", "contains", "a", "300 $b", "exists", "", False),
+                _match("008/18-21", "contains", "b", "300 $b", "contains", "map", True),
+            ] + [_match("008/22", "is", code, "6XX $v", "contains", "juvenile", False) for code in "abcdj"],
             "removals": [
                 {"tags": ["653", "654", "662", "688"], "ind1": [], "ind2": [], "subfield": "", "test": "",
                  "values": [], "action": "remove"},

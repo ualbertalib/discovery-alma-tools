@@ -13,8 +13,11 @@ until someone changes them on the Rules page.
 - **Bib Validator (UAL rules):** 6XX with 2nd indicator 3 are removed; 2nd indicator 1 (LC children's headings) is
   accepted and no longer removed; 69X are kept when they have $5 CaAEU; 655 _7 accepts the RBMS codes rbbin, rbgenr,
   rbpap, rbpri, rbprov, rbpub, rbtyp; 600/610/611/630/647/648/650/651 _7 are removed whatever their $2, and 656/657 _7
-  are kept; the thesis checks go both ways (655 "Academic theses" or a 502 needs 008/24-27 m). New check: a 655 with
-  1st indicator blank and more than one $a.
+  are kept. New check: a 655 with 1st indicator blank and more than one $a.
+- **The cataloguer's "if … then …" checks** (books only, Leader/06 a or t), as UAL starting values: 008/24-27 m ↔ 655
+  "Academic theses" and a 502; b ↔ 504; 6 ↔ 6XX $v containing "comic"; 008/18-21 a → 300 $b; b ↔ 300 $b containing
+  "map"; 008/22 a, b, c, d or j → 6XX $v containing "juvenile". Places in these checks can use X for any digit
+  (e.g. 6XX $v).
 - **OCLC to Alma (UAL rules):** 042 is worth 50 points (was 30); ISBN-10 and -13 count as the same number; 6XX with
   2nd indicator 1, 2, 3 or 4 and all 69X are removed from WorldCat records; the holding's shelving scheme is 0
   (Library of Congress).
