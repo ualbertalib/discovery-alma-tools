@@ -84,7 +84,7 @@ def initial_data() -> dict:
             "xml": "<holding><holding_id>22000001</holding_id><record><leader>00214nx  a2200085zn 4500</leader>"
                    '<datafield tag="852" ind1="0" ind2=" "><subfield code="b">MAIN</subfield>'
                    '<subfield code="c">STACKS</subfield></datafield></record></holding>',
-            "location": "STACKS",
+            "library": "MAIN", "location": "STACKS",
             "items": {f"2300000{n}": f"<item><bib_data/><holding_data/><item_data><pid>2300000{n}</pid>"
                                      f"<barcode>FAKE{n}</barcode></item_data></item>" for n in (1, 2)}}}},
         "portfolios": {"990000000000001": {"53000001": "<portfolio><id>53000001</id><is_local>true</is_local></portfolio>"}},
@@ -215,7 +215,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not rest:
                     return self.send(200, d["bibs"][mms])
                 if rest == ["holdings"]:
-                    inner = "".join(f"<holding><holding_id>{h}</holding_id><location>{v['location']}</location></holding>"
+                    inner = "".join(f"<holding><holding_id>{h}</holding_id><library>{v.get('library', '')}</library>"
+                                    f"<location>{v['location']}</location></holding>"
                                     for h, v in holdings.items())
                     return self.send(200, f'<holdings total_record_count="{len(holdings)}">{inner}</holdings>')
                 if len(rest) >= 2 and rest[0] == "holdings" and rest[1] in holdings:
@@ -301,7 +302,11 @@ class Handler(BaseHTTPRequestHandler):
                 mms, rest = parts[1], parts[2:]
                 if rest == ["holdings"]:
                     hid = new_id("22")
-                    d["holdings"].setdefault(mms, {})[hid] = {"xml": body, "location": "", "items": {}}
+                    f852 = ET.fromstring(body).find(".//datafield[@tag='852']")
+                    lib = f852.findtext("subfield[@code='b']") if f852 is not None else ""
+                    loc = f852.findtext("subfield[@code='c']") if f852 is not None else ""
+                    d["holdings"].setdefault(mms, {})[hid] = {"xml": body, "library": lib or "", "location": loc or "",
+                                                              "items": {}}
                     print(f"[{env}] created holding {hid} on bib {mms}", flush=True)
                     return self.send(200, body.replace("<holding>", f"<holding><holding_id>{hid}</holding_id>", 1))
                 if len(rest) == 3 and rest[0] == "holdings" and rest[2] == "items":

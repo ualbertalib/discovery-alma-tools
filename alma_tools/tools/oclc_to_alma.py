@@ -56,7 +56,12 @@ ITEM_FIELDS = (
     Field("material_type", "Material type", "text", required=False,
           help="Empty = the rules profile's default (UAL: Book)."),
     Field("item_policy", "Item policy", "text", required=False, help="Empty = the rules profile's default (UAL: none)."),
+    Field("receiving_date", "Receiving date", "text", required=False,
+          help="YYYY-MM-DD, e.g. the day the books arrived. Empty = the day the item is created."),
 )
+NOTE_FIELD = Field("note_590", "Local note (590 $a)", "text", required=False,
+                   help="e.g. “University of Alberta copy in the Smith collection.” The rules add the 590 $5 "
+                        "(UAL: CaAEU). Empty = no 590.")
 CANDIDATE_COLUMNS = ["OCLC number", "Title", "Score", "Level", "Agency", "Points for fields", "Fields", "Note"]
 
 
@@ -88,13 +93,51 @@ def describe_matches(ids, why) -> str:
     return "Not in Alma" if not ids else f"Already in Alma: {', '.join(ids)}"
 
 
-def prepare(ctx: Context, choice, values: dict, call_number: bool = True, **nlm) -> tuple[str, dict]:
+def note_field(text: str, values: dict) -> list[tuple[str, list[tuple[str, str]]]]:
+    """The local 590 for normalize's extra_fields: $a as staff gave it, $5 from the rules."""
+    text = " ".join((text or "").split())
+    if not text:
+        return []
+    code = str(values.get("local_note_code") or "").strip()
+    return [("590", [("a", text)] + ([("5", code)] if code else []))]
+
+
+def check_date(text: str) -> str:
+    """A YYYY-MM-DD date, or "" for none. ValueError if it isn't one."""
+    text = (text or "").strip()
+    if not text:
+        return ""
+    try:
+        return datetime.date.fromisoformat(text).isoformat()
+    except ValueError:
+        raise ValueError(f"The receiving date “{text}” isn't a date like 2026-12-31.") from None
+
+
+def prepare(ctx: Context, choice, values: dict, call_number: bool = True, note: str | None = None,
+            **nlm) -> tuple[str, dict]:
     """The chosen record made ready for Alma with the rules (and any NLM options), and the report."""
     report = {}
+    extra = list(nlm.pop("extra_fields", ())) + note_field(ctx.params.get("note_590") if note is None else note, values)
     record = normalize(choice.marcxml, bool(ctx.params.get("nlm_cleanup")), bool(ctx.params.get("nlm_fields")),
                        rules=values, cleanup=not ctx.params.get("keep_fields"), make_call_number=call_number,
-                       report=report, **nlm)
+                       report=report, extra_fields=extra, **nlm)
     return record, report
+
+
+def existing_plan(client, ids: list[str], req, values: dict) -> tuple[str, str, str]:
+    """What to do when Alma already has the number: ("skip", why, "") or ("add", what, holding id or "")."""
+    found = ", ".join(ids)
+    if values.get("existing") != "add":
+        return "skip", f"Already in Alma ({found}): skipped, as the rules say.", ""
+    if len(ids) != 1:
+        return "skip", f"Already in Alma more than once ({found}): skipped, to add to the right one by hand.", ""
+    if not req.wanted:
+        return "skip", f"Already in Alma ({found}): give a barcode, library and location to add an item to it.", ""
+    if req.problems:
+        return "skip", f"Already in Alma ({found}): " + " ".join(req.problems), ""
+    hid = items.existing_holding(client, ids[0], req.library, req.location)
+    where = f"its holding {hid}" if hid else "a new holding"
+    return "add", f"Add an item to existing bib {ids[0]}, on {where} in {req.library} / {req.location}.", hid
 
 
 class OclcToAlma(Tool):
@@ -116,10 +159,14 @@ class OclcToAlma(Tool):
             number = self.clean(ctx.params["number"])
         except ValueError as e:
             raise ToolError(str(e)) from e
+        try:
+            received = check_date(ctx.params.get("receiving_date"))
+        except ValueError as e:
+            raise ToolError(str(e)) from e
         rules = ctx.rules("oclc")
         values = rules["values"]
         client = ctx.client()
-        req = items.request_from(values, ctx.params)
+        req = items.request_from(values, {**ctx.params, "receiving_date": received})
         if req.wanted:
             ctx.log("Checking the holding and item details with Alma...")
             items.check(req, items.AlmaCodes(client), values)
@@ -127,14 +174,26 @@ class OclcToAlma(Tool):
         ctx.log(f"Searching Alma {ctx.environment_label} for {label} {number}...")
         ids, why = alma_matches(ctx, self.sru_index, number)
         ctx.log(describe_matches(ids, why))
+        about = [(label, number), (f"In Alma {ctx.environment_label}", describe_matches(ids, why)),
+                 ("Rules", f"{rules['profile']} (rules version {rules['version']})")]
+        if ids:
+            mode, what, hid = existing_plan(client, ids, req, values)
+            ctx.log(what)
+            result = Result(ok=mode == "add", summary=what).pairs("Search", about + [("Holding and item", req.describe())])
+            if mode == "add":
+                (ctx.run.work / STATE).write_text(json.dumps({"mode": "add", "number": number, "mms_id": ids[0],
+                                                              "holding_id": hid, "item": req.to_dict()}),
+                                                  encoding="utf-8")
+                result.action("create", f"Add the item in Alma {ctx.environment_label}",
+                              f"This adds an item{'' if hid else ' and a holding'} to bib {ids[0]} in Alma "
+                              f"{ctx.environment_label}. Continue?")
+            return result
 
         ctx.log(f"Searching WorldCat for {label} {number}...")
         try:
             choice = choose(ctx.oclc(), self.kind, number, values, extra_agencies(ctx), ctx.log)
         except OclcError as e:
             raise ToolError(str(e)) from e
-        about = [(label, number), (f"In Alma {ctx.environment_label}", describe_matches(ids, why)),
-                 ("Rules", f"{rules['profile']} (rules version {rules['version']})")]
         if not choice.chosen:
             result = Result(ok=False, summary=f"No WorldCat record in {', '.join(values.get('languages') or ['any language'])} "
                                               f"has {number} in its {'020' if self.kind == 'isbn' else '022'} $a."
@@ -145,19 +204,19 @@ class OclcToAlma(Tool):
 
         record, report = prepare(ctx, choice, values)
         (ctx.run.work / RECORD).write_text(record, encoding="utf-8")
-        (ctx.run.work / STATE).write_text(json.dumps({"number": number, "alma_ids": ids, "item": req.to_dict()}),
-                                          encoding="utf-8")
+        (ctx.run.work / STATE).write_text(json.dumps({"number": number, "alma_ids": ids, "item": req.to_dict(),
+                                                      "checks": report["callnumber_checks"]}), encoding="utf-8")
         c = choice.chosen
         call = report["callnumber"] or f"none ({report['callnumber_note']})"
         ok = not req.problems
         summary = (f"WorldCat record {c['oclc_number']} is ready to add to Alma {ctx.environment_label}." if ok else
                    "The holding and item details need fixing (below); nothing can be created until they're right.")
-        if ids:
-            summary += " Alma already has this number: check it isn't a duplicate."
         result = Result(ok=ok, summary=summary)
         result.pairs("Search", about + [("Chosen WorldCat record", f"{c['oclc_number']}: {c['title']}"),
                                         ("Score", c["score"]), ("Call number", call),
                                         ("Holding and item", req.describe())])
+        if report["callnumber_checks"]:
+            result.items("Check in Alma afterwards", report["callnumber_checks"])
         if req.problems:
             result.items("Holding and item problems", req.problems)
         result.table("WorldCat records looked at", CANDIDATE_COLUMNS, candidate_rows(choice))
@@ -171,10 +230,12 @@ class OclcToAlma(Tool):
         return result
 
     def create(self, ctx: Context) -> Result:
-        record = (ctx.run.work / RECORD).read_text(encoding="utf-8")
         state = json.loads((ctx.run.work / STATE).read_text(encoding="utf-8"))
         req = items.ItemRequest(**state.get("item", {}))
         client = ctx.client()
+        if state.get("mode") == "add":
+            return self.add_to_existing(ctx, client, state, req)
+        record = (ctx.run.work / RECORD).read_text(encoding="utf-8")
         ids, _ = alma_matches(ctx, self.sru_index, state["number"])
         if ids and set(ids) - set(state["alma_ids"] or []):
             raise ToolError(f"Alma now has a record for {state['number']} ({', '.join(ids)}) that wasn't there when "
@@ -192,8 +253,27 @@ class OclcToAlma(Tool):
                 "Created", ["What", "Result"], [["Bib", mms_id]])
         ctx.log("Creating the holding and the item...")
         ok, what = items.create(ctx, client, mms_id, req, ET.fromstring(record), self.slug, serial=self.kind == "issn")
-        return (Result(ok=ok, summary=(f"Created {what} in Alma {ctx.environment_label}." if ok else what))
-                .table("Created", ["What", "Result"], [["Bib", mms_id], ["Holding and item", what]]))
+        result = (Result(ok=ok, summary=(f"Created {what} in Alma {ctx.environment_label}." if ok else what))
+                  .table("Created", ["What", "Result"], [["Bib", mms_id], ["Holding and item", what]]))
+        if state.get("checks"):
+            result.items("Check in Alma", state["checks"])
+        return result
+
+    def add_to_existing(self, ctx: Context, client, state: dict, req) -> Result:
+        ok, what = add_item(ctx, client, state["mms_id"], req, self.slug, serial=self.kind == "issn")
+        return (Result(ok=ok, summary=(f"Added {what} in Alma {ctx.environment_label}." if ok else what))
+                .table("Added", ["What", "Result"], [["Existing bib", state["mms_id"]], ["Item", what]]))
+
+
+def add_item(ctx: Context, client, mms_id: str, req, tool: str, serial: bool = False) -> tuple[bool, str]:
+    """Add the item to an existing bib: on its holding for the library and location (looked up
+    again now), or on a new holding with the bib's 090 as call number."""
+    record = ET.fromstring(client.get_bib(mms_id)).find("record")        # Alma's own, no namespace
+    if record is None:
+        record = ET.Element("record")
+    hid = items.existing_holding(client, mms_id, req.library, req.location)
+    ctx.log(f"Adding the item to bib {mms_id}" + (f", holding {hid}..." if hid else ", on a new holding..."))
+    return items.create(ctx, client, mms_id, req, record, tool, serial=serial, holding_id=hid, new_bib=False)
 
 
 class OclcBook(OclcToAlma):
@@ -204,7 +284,7 @@ class OclcBook(OclcToAlma):
                    "ISBN (scored by the rules on the Rules page), prepares it and shows it. Once you confirm, creates "
                    "it in Alma, with a holding and an item if you give a barcode, library and location. Needs an "
                    "OCLC WorldCat Metadata API key.")
-    fields = (Field("number", "ISBN", "text"), *ITEM_FIELDS, *CHOICE_FIELDS, *NLM_OPTIONS)
+    fields = (Field("number", "ISBN", "text"), *ITEM_FIELDS, NOTE_FIELD, *CHOICE_FIELDS, *NLM_OPTIONS)
 
 
 class OclcJournal(OclcToAlma):
@@ -215,7 +295,7 @@ class OclcJournal(OclcToAlma):
                    "ISSN (scored by the rules on the Rules page), prepares it and shows it. Once you confirm, creates "
                    "it in Alma, with a holding and an item if you give a barcode, library and location. Needs an "
                    "OCLC WorldCat Metadata API key.")
-    fields = (Field("number", "ISSN", "text"), *ITEM_FIELDS, *CHOICE_FIELDS, *NLM_OPTIONS)
+    fields = (Field("number", "ISSN", "text"), *ITEM_FIELDS, NOTE_FIELD, *CHOICE_FIELDS, *NLM_OPTIONS)
     kind, sru_index = "issn", "alma.issn"
 
 
@@ -277,6 +357,7 @@ class OclcEbookBatch(Tool):
         Field("library", "Library code", "text"),
         Field("license", "License code", "text", required=False),
         Field("activation_date", "Activation date", "text", required=False, help="e.g. 2026-12-31Z"),
+        NOTE_FIELD,
         *CHOICE_FIELDS,
         *NLM_OPTIONS,
     )
@@ -381,9 +462,10 @@ class OclcPrintBatch(Tool):
     name = "OCLC to Alma – Print batch"
     category = "OCLC to Alma"
     summary = "Create Alma records with a holding and an item for a spreadsheet of ISBNs and barcodes, from WorldCat."
-    description = ("One row per book: ISBN, barcode, library and location (and optionally material type and item "
-                   "policy, to differ from the form). For each row it checks whether Alma already has the ISBN, finds "
-                   "the best WorldCat record (as OCLC to Alma – Book does), makes the call number, and checks the "
+    description = ("One row per book: ISBN, barcode, library and location (and optionally material type, item "
+                   "policy, receiving date and 590 note, to differ from the form). For each row it checks whether Alma "
+                   "already has the ISBN (and skips it, or adds the item to that record, as the rules say), finds the "
+                   "best WorldCat record (as OCLC to Alma – Book does), makes the call number, and checks the "
                    "barcode, library and location with Alma. Once you confirm, it creates each bib with its holding "
                    f"and item. At most {MAX_PRINT} rows at a time. Needs an OCLC WorldCat Metadata API key.")
     columns = [Column("isbn", "ISBN", aliases=("ISBN-13", "ISBN 13")),
@@ -391,20 +473,27 @@ class OclcPrintBatch(Tool):
                Column("library", "Library", aliases=("Library code",)),
                Column("location", "Location", aliases=("Location code",)),
                Column("material_type", "Material type", required=False),
-               Column("item_policy", "Item policy", required=False)]
+               Column("item_policy", "Item policy", required=False),
+               Column("receiving_date", "Receiving date", required=False, aliases=("Received", "Arrival date")),
+               Column("note_590", "590", required=False, aliases=("590 $a", "590 note", "Local note"))]
     fields = (
         Field("spreadsheet", "Spreadsheet (.xlsx or .csv)", "file", accept="xlsx,csv",
-              help="First row: ISBN, Barcode, Library, Location, and optionally Material type and Item policy."),
+              help="First row: ISBN, Barcode, Library, Location, and optionally Material type, Item policy, "
+                   "Receiving date (YYYY-MM-DD) and 590 (the 590 $a text)."),
         Field("material_type", "Material type", "text", required=False,
               help="For rows without one. Empty = the rules profile's default (UAL: Book)."),
         Field("item_policy", "Item policy", "text", required=False,
               help="For rows without one. Empty = the rules profile's default (UAL: none)."),
+        Field("receiving_date", "Receiving date", "text", required=False,
+              help="YYYY-MM-DD, for rows without one. Empty = the day the items are created."),
+        Field("note_590", "Local note (590 $a)", "text", required=False,
+              help="For rows without one. The rules add the $5 (UAL: CaAEU). Empty = no 590."),
         *CHOICE_FIELDS,
     )
     uses_oclc = True
     writes_to_alma = True
     actions = ("create",)
-    PLAN_COLUMNS = ["Row", "ISBN", "Status", "Notes", "WorldCat record", "Call number", "Holding and item"]
+    PLAN_COLUMNS = ["Row", "ISBN", "Status", "Notes", "WorldCat record", "Call number", "Holding and item", "Check"]
 
     def form_fields(self, settings):
         return self.fields[:1] + (profile_field(settings, "oclc"),) + self.fields[1:]
@@ -423,51 +512,64 @@ class OclcPrintBatch(Tool):
         plan, table, barcodes = [], [], set()
         for number, row in rows:
             ctx.log(f"Row {number}: {row['isbn']}")
-            given = {k: row.get(k) or ctx.params.get(k) or "" for k in ("material_type", "item_policy")}
-            req = items.request_from(values, {**given, "barcode": row.get("barcode"), "library": row.get("library"),
-                                              "location": row.get("location")})
+            given = {k: str(row.get(k) or ctx.params.get(k) or "").strip()
+                     for k in ("material_type", "item_policy", "receiving_date", "note_590")}
             try:
                 isbn = clean_isbn(row["isbn"])
+                given["receiving_date"] = check_date(given["receiving_date"])
             except ValueError as e:
-                table.append([number, row["isbn"], "Problem", str(e), "", "", ""])
+                table.append([number, row["isbn"], "Problem", str(e), "", "", "", ""])
                 continue
+            req = items.request_from(values, {**given, "barcode": row.get("barcode"), "library": row.get("library"),
+                                              "location": row.get("location")})
             if not req.wanted:
                 req.problems.append("Give the barcode, library and location for this row.")
             else:
                 items.check(req, codes, values, barcodes)
             if req.problems:
-                table.append([number, isbn, "Problem", " ".join(req.problems), "", "", req.describe()])
+                table.append([number, isbn, "Problem", " ".join(req.problems), "", "", req.describe(), ""])
                 continue
             ids, why = alma_matches(ctx, "alma.isbn", isbn)
             if ids:
-                table.append([number, isbn, "Already in Alma", ", ".join(ids), "", "", ""])
+                mode, what, hid = existing_plan(client, ids, req, values)
+                if mode == "add":
+                    plan.append({"row": number, "isbn": isbn, "item": req.to_dict(), "mode": "add", "mms_id": ids[0]})
+                    table.append([number, isbn, "Will add item", what, "", "", req.describe(), ""])
+                else:
+                    table.append([number, isbn, "Already in Alma", what, "", "", "", ""])
                 continue
             try:
                 choice = choose(oclc, "isbn", isbn, values, extra_agencies(ctx), ctx.log)
             except OclcError as e:
-                table.append([number, isbn, "Problem", str(e), "", "", ""])
+                table.append([number, isbn, "Problem", str(e), "", "", "", ""])
                 continue
             if not choice.chosen:
                 table.append([number, isbn, "Not found in WorldCat", "No record with this ISBN in 020 $a in the "
-                              "rules' cataloguing languages", "", "", ""])
+                              "rules' cataloguing languages", "", "", "", ""])
                 continue
-            record, report = prepare(ctx, choice, values)
+            record, report = prepare(ctx, choice, values, note=given["note_590"])
             (folder / f"{number}.xml").write_text(record, encoding="utf-8")
-            plan.append({"row": number, "isbn": isbn, "item": req.to_dict()})
+            check = " ".join(report["callnumber_checks"])
+            plan.append({"row": number, "isbn": isbn, "item": req.to_dict(), "check": check})
             c = choice.chosen
             note = "" if ids is not None else f"Alma not checked: {why}"
             table.append([number, isbn, "Will create", note, f"{c['oclc_number']} (score {c['score']})",
-                          report["callnumber"] or f"none ({report['callnumber_note']})", req.describe()])
+                          report["callnumber"] or f"none ({report['callnumber_note']})", req.describe(), check])
         (ctx.run.work / STATE).write_text(json.dumps(plan), encoding="utf-8")
         BatchTool._write_sheet(ctx.output_file("plan.xlsx"), self.PLAN_COLUMNS, table)
-        result = Result(summary=f"{len(plan)} of {len(rows)} book(s) would be created in Alma {ctx.environment_label}, "
-                                f"each with a holding and an item.", files=["plan.xlsx"])
+        adds = sum(1 for p in plan if p.get("mode") == "add")
+        summary = (f"{len(plan) - adds} of {len(rows)} book(s) would be created in Alma {ctx.environment_label}, "
+                   f"each with a holding and an item.")
+        if adds:
+            summary += f" {adds} would get an item on the record Alma already has."
+        result = Result(summary=summary, files=["plan.xlsx"])
         result.pairs("Rules", [("Profile", f"{rules['profile']} (rules version {rules['version']})")])
         result.table("Books", self.PLAN_COLUMNS, table)
         if plan:
             result.action("create", f"Create {len(plan)} record(s) in Alma {ctx.environment_label}",
-                          f"This creates {len(plan)} bib record(s), each with a holding and an item, in Alma "
-                          f"{ctx.environment_label}. Continue?")
+                          f"This creates {len(plan) - adds} bib record(s), each with a holding and an item"
+                          + (f", and adds {adds} item(s) to existing records" if adds else "")
+                          + f", in Alma {ctx.environment_label}. Continue?")
         return result
 
     def create(self, ctx: Context) -> Result:
@@ -478,6 +580,18 @@ class OclcPrintBatch(Tool):
             ctx.log(f"[{i}/{len(plan)}] {p['isbn']}")
             req = items.ItemRequest(**p["item"])
             ids, _ = alma_matches(ctx, "alma.isbn", p["isbn"])
+            if p.get("mode") == "add":
+                if ids != [p["mms_id"]]:
+                    rows.append([p["row"], p["isbn"], "", "Skipped: Alma's records for this ISBN changed since the "
+                                                          "check (" + (", ".join(ids or []) or "none") + ")"])
+                    continue
+                if req.barcode and client.barcode_in_use(req.barcode):
+                    rows.append([p["row"], p["isbn"], "", f"Skipped: barcode {req.barcode} is now used in Alma"])
+                    continue
+                ok, what = add_item(ctx, client, p["mms_id"], req, self.slug)
+                failed += 0 if ok else 1
+                rows.append([p["row"], p["isbn"], p["mms_id"], "Added: " + what if ok else what])
+                continue
             if ids:
                 rows.append([p["row"], p["isbn"], "", "Skipped: now in Alma (" + ", ".join(ids) + ")"])
                 continue
@@ -495,10 +609,11 @@ class OclcPrintBatch(Tool):
                 continue
             ok, what = items.create(ctx, client, mms_id, req, ET.fromstring(record), self.slug)
             failed += 0 if ok else 1
-            rows.append([p["row"], p["isbn"], mms_id, "Created: " + what if ok else what])
-        columns = ["Row", "ISBN", "MMS ID", "Result"]
+            rows.append([p["row"], p["isbn"], mms_id, "Created: " + what if ok else what, p.get("check", "")])
+        rows = [r + [""] * (5 - len(r)) for r in rows]
+        columns = ["Row", "ISBN", "MMS ID", "Result", "Check"]
         BatchTool._write_sheet(ctx.output_file("results.xlsx"), columns, rows)
-        made = sum(1 for r in rows if r[3].startswith("Created"))
+        made = sum(1 for r in rows if r[3].startswith(("Created", "Added")))
         return (Result(ok=not failed, summary=f"Created {made} of {len(plan)} book(s) in Alma {ctx.environment_label}"
                                               + (f"; {failed} had problems." if failed else "."),
                        files=["results.xlsx"]).table("Books", columns, rows))

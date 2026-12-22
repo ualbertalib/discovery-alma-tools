@@ -4,6 +4,34 @@ Alma Tools releases (`alma_tools/` and `web/`). NLM's original scripts in the ot
 Each release is a git tag (`v0.1.0`); the server installs a tag with `requirements.lock` (see docs/server-installation.md).
 An entry says when `.env` needs a new or changed setting.
 
+## 0.1.5 (2026-12-22)
+
+Additions and answers from the UAL cataloguer (2026-12-22). No `.env` changes. These are new **starting values**
+for the UAL rules: if a server already has a saved `runs/rules.json`, its saved UAL profiles keep their old values
+until someone changes them on the Rules page.
+
+- **Bib Validator (UAL rules):** 6XX with 2nd indicator 3 are removed; 2nd indicator 1 (LC children's headings) is
+  accepted and no longer removed; 69X are kept when they have $5 CaAEU; 655 _7 accepts the RBMS codes rbbin, rbgenr,
+  rbpap, rbpri, rbprov, rbpub, rbtyp; 600/610/611/630/647/648/650/651 _7 are removed whatever their $2, and 656/657 _7
+  are kept. New check: a 655 with 1st indicator blank and more than one $a.
+- **The cataloguer's "if … then …" checks** (books only, Leader/06 a or t), as UAL starting values: 008/24-27 m ↔ 655
+  "Academic theses" and a 502; b ↔ 504; 6 ↔ 6XX $v containing "comic"; 008/18-21 a → 300 $b; b ↔ 300 $b containing
+  "map"; 008/22 a, b, c, d or j → 6XX $v containing "juvenile". Places in these checks can use X for any digit
+  (e.g. 6XX $v).
+- **OCLC to Alma (UAL rules):** 042 is worth 50 points (was 30); ISBN-10 and -13 count as the same number; 6XX with
+  2nd indicator 1, 2, 3 or 4 and all 69X are removed from WorldCat records; the holding's shelving scheme is 0
+  (Library of Congress).
+- **590 local note:** Book, Journal and eBook batch have a Local note (590 $a) field and the Print batch a 590 column;
+  the record gets `590 __ $a <text> $5 CaAEU` (the $5 is a rules setting).
+- **Receiving date** can be chosen (form field; Print batch column), otherwise the day the item is created.
+- **Call numbers (OCLC to Alma):** built as UAL does in MarcEdit: the 050/055 $a and $b joined with a space, then
+  UAL's three find-and-replace steps (now the UAL starting values), all in 090 $a; the holding gets the whole call
+  number in 852 $h (no $i). The find-and-replace list now works on that $a text, not on the whole field line. An 050
+  in PR9180-9199.4, PQ3900-3919.3 or F1001-1145.2 gives way to the 055 (a new Rules setting). Records with no 050/055,
+  or no $b, are still created and are flagged (on the page, and in a Check column in the Print batch's sheets).
+- **Already in Alma:** still skipped and reported by default. A rules profile can instead add the holding and item to
+  the existing record, on its holding for the same library and location if it has one.
+
 ## 0.1.4 (2026-12-18)
 
 - **Records linked to the Community Zone** (e.g. from SFX) are no longer offered for saving: Alma answers "saved" to

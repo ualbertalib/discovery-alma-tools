@@ -23,7 +23,7 @@ Every run on a server uses its environment: no form asks, the banner says SANDBO
 cd /opt
 git clone https://github.com/ualbertalib/discovery-alma-tools.git alma-tools
 cd alma-tools
-git checkout v0.1.4             # the latest release tag (see CHANGELOG.md), never an untagged branch
+git checkout v0.1.5             # the latest release tag (see CHANGELOG.md), never an untagged branch
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.lock      # the exact library versions the release was tested with
 cp .env.example .env            # then fill in this server's key (see the table above)

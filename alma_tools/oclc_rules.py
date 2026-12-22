@@ -47,7 +47,7 @@ def _check_replacement(row: dict) -> dict:
     try:
         find, replace = dotnet_to_python(row.get("find", ""), row.get("replace", ""))
         pattern = re.compile(find)
-        pattern.sub(replace, "=050  \\4$aQA76.73$bL88 2020")
+        pattern.sub(replace, "QA76.73 .L88 2020")
     except re.error as e:
         return {"find": f"This isn't a regular expression Alma Tools understands: {e}."}
     except (IndexError, KeyError) as e:
@@ -55,6 +55,16 @@ def _check_replacement(row: dict) -> dict:
     if not row.get("find"):
         return {"find": "Give the text or expression to find."}
     return {}
+
+
+def _check_ranges(values: list[str]) -> str:
+    from .oclc import parse_range
+    for v in values:
+        try:
+            parse_range(v)
+        except ValueError as e:
+            return str(e)
+    return ""
 
 
 def _check_points_row(row: dict) -> dict:
@@ -96,16 +106,28 @@ AREA = Area(
                 check_row=fr.check_field_rule_row,
                 help="Removed before the record is shown, so you see the record as it would be created. "
                      "A form option can skip this for a run."),
+        Setting("existing", "When Alma already has the ISBN or ISSN", "choice",
+                choices=(("skip", "skip it and report it"),
+                         ("add", "add the holding and item to the existing record (on its holding for that library "
+                                 "and location, if it has one)")),
+                help="Adding needs exactly one existing record, and a barcode, library and location. The "
+                     "existing record itself isn't changed."),
+        Setting("local_note_code", "Institution code for the local note (590 $5)", "text",
+                help="Added after the 590 $a text staff give on the form or in the spreadsheet."),
         Setting("callnumber_sources", "Call number from (in order)", "codes",
                 help="The first of these fields the record has is made into an 090."),
+        Setting("callnumber_next_ranges", "Use the next field instead for these class numbers", "codes",
+                check=_check_ranges,
+                help="e.g. PR9180-9199.4: an 050 in this range is passed over for the 055, if the record has one. "
+                     "The ends are included."),
         Setting("callnumber_replacements", "Call number formatting (find and replace)", "table",
                 columns=(Column("find", "Find (regular expression)", width="22em"),
                          Column("replace", "Replace with", width="16em")),
                 check_row=_check_replacement,
-                help="Applied in order to the field written as MarcEdit shows it, e.g. =050  \\4$aQA76.73$bL88 2020, "
-                     "so MarcEdit expressions can be pasted as they are ($1 for groups). If the result starts with =090 "
-                     "it is used as it is; otherwise its subfields go into an 090. The 090 $a and $b become the "
-                     "holding's 852 $h and $i."),
+                help="As in MarcEdit's Edit Subfield utility on 090 $a: the 050/055 $a and $b are joined with a "
+                     "space (e.g. QA76.73 .L88 2020), then each row is applied in order, so MarcEdit expressions can be "
+                     "pasted as they are ($1 for groups; type spaces as spaces). Extra spaces are removed at the end. "
+                     "The result is the 090 $a and the holding's 852 $h."),
         Setting("shelving_scheme", "Shelving scheme (852 1st indicator)", "choice",
                 choices=((" ", "No information"), ("0", "Library of Congress"), ("1", "Dewey"),
                          ("2", "National Library of Medicine"), ("8", "Other scheme"))),
@@ -113,8 +135,11 @@ AREA = Area(
         Setting("item_policy", "Item policy", "text", help="Empty for none."),
         Setting("require_barcode", "Every item needs a barcode", "flag",
                 help="When unticked, an item without a barcode gets one from Alma (if Alma is set up to make them)."),
-        Setting("statistics_note_1", "Item statistics note 1", "text"),
-        Setting("receiving_date", "Set the item's receiving date to the day it is created", "flag"),
+        Setting("statistics_note_1", "Item statistics note 1", "text",
+                help="A short code to find these items in reports. NLMO2A (NLM's “OCLC to Alma”) until UAL "
+                     "chooses its own."),
+        Setting("receiving_date", "Set the item's receiving date", "flag",
+                help="To the date chosen on the form; the day of the run if none is chosen."),
     ),
     starting={
         "UAL": {
@@ -124,26 +149,29 @@ AREA = Area(
             "agencies": [{"agencies": ["DLC", "NLC", "NLM", "BL"], "points": 50}],
             "field_points": [
                 {"tags": ["042"], "ind1": [], "ind2": [], "subfield": "a", "test": "is",
-                 "values": ["pcc", "lccopycat", "nlc"], "points": 30},
+                 "values": ["pcc", "lccopycat", "nlc"], "points": 50},
                 {"tags": ["050", "055"], "ind1": [], "ind2": [], "subfield": "", "test": "", "values": [],
                  "points": 20},
             ],
             "tie_break": "most_fields",
             "max_candidates": 20,
-            "isbn_10_13": False,
+            "isbn_10_13": True,
             "removals": [
-                {"tags": ["019", "029", "090", "263", "506", "530", "653", "856", "9XX"], "ind1": [], "ind2": [],
-                 "subfield": "", "test": "", "values": []},
+                {"tags": ["019", "029", "090", "263", "506", "530", "653", "69X", "856", "9XX"], "ind1": [],
+                 "ind2": [], "subfield": "", "test": "", "values": []},
                 {"tags": ["5XX"], "ind1": [], "ind2": [], "subfield": "5", "test": "has", "values": []},
-                {"tags": ["6XX"], "ind1": [], "ind2": ["1", "4"], "subfield": "", "test": "", "values": []},
+                {"tags": ["6XX"], "ind1": [], "ind2": ["1", "2", "3", "4"], "subfield": "", "test": "", "values": []},
                 {"tags": ["6XX"], "ind1": [], "ind2": ["7"], "subfield": "2", "test": "is not",
                  "values": list(GENRE_CODES)},
-                {"tags": ["600", "610", "611", "630", "650", "651", "655"], "ind1": [], "ind2": ["2"], "subfield": "",
-                 "test": "", "values": []},
             ],
             "callnumber_sources": ["050", "055"],
-            "callnumber_replacements": [],
-            "shelving_scheme": " ",
+            "callnumber_next_ranges": ["PR9180-9199.4", "PQ3900-3919.3", "F1001-1145.2"],
+            "callnumber_replacements": [{"find": r" \.", "replace": " "},
+                                        {"find": r"(\.)([A-Z])", "replace": " $2"},
+                                        {"find": r"([A-Z]{1,})(.*)", "replace": "$1 $2"}],
+            "existing": "skip",
+            "local_note_code": "CaAEU",
+            "shelving_scheme": "0",
             "material_type": "BOOK",
             "item_policy": "",
             "require_barcode": True,
