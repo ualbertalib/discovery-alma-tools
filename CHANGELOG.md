@@ -4,7 +4,7 @@ Alma Tools releases (`alma_tools/` and `web/`). NLM's original scripts in the ot
 Each release is a git tag (`v0.1.0`); the server installs a tag with `requirements.lock` (see docs/server-installation.md).
 An entry says when `.env` needs a new or changed setting.
 
-## 0.1.5 (unreleased)
+## 0.1.5 (2026-12-22)
 
 Additions and answers from the UAL cataloguer (2026-12-22). No `.env` changes. These are new **starting values**
 for the UAL rules: if a server already has a saved `runs/rules.json`, its saved UAL profiles keep their old values
