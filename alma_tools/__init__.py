@@ -6,4 +6,4 @@ See docs/developer-guide.md for how the pieces fit together.
 """
 
 # The release. Change it (and CHANGELOG.md) when tagging: git tag v<version>.
-__version__ = "0.1.4"
+__version__ = "0.1.5"

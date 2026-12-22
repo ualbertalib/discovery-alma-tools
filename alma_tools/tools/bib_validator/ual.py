@@ -68,7 +68,11 @@ def _check_vocab_row(row: dict) -> dict:
     return {} if row.get("label") else {"label": "Give the vocabulary a name (e.g. LCSH)."}
 
 
-GENRE_CODES = ["lcgft", "rvmgf", "aat", "rbmscv", "homoit"]
+GENRE_CODES = ["lcgft", "rvmgf", "aat", "rbmscv", "homoit"]       # 655 _7 $2 kept in records from OCLC too
+RB_GENRE_CODES = ["rbbin", "rbgenr", "rbpap", "rbpri", "rbprov", "rbpub", "rbtyp"]   # accepted in our records only
+# 6XX that are removed with 2nd indicator 7 whatever their $2 (Fairfax, 2026-12-22): only 655 _7 with an
+# accepted $2, and 656/657 _7, are kept.
+SUBJECT_7_REMOVED = ["600", "610", "611", "630", "647", "648", "650", "651"]
 
 AREA = Area(
     name="bib_validator",
@@ -90,6 +94,8 @@ AREA = Area(
         Setting("genre_ind1", "655: accepted 1st indicators", "codes", help="_ = blank."),
         Setting("genre_ind2", "655: accepted 2nd indicators (without a $2)", "codes"),
         Setting("genre_codes", "655: accepted $2 codes (with 2nd indicator 7)", "codes"),
+        Setting("genre_single_a", "655 with 1st indicator blank: report more than one $a", "flag",
+                help="1st indicator blank means a single $a."),
         Setting("require_6xx", "Report a record with no 6XX field at all", "flag"),
         Setting("vocabularies", "Vocabularies a record must have", "table",
                 columns=(Column("label", "Name", width="6em"),
@@ -126,10 +132,11 @@ AREA = Area(
             "ignore_999": True,
             "fix_040b": False,
             "subject_tags": ["600", "610", "611", "630", "647", "648", "650", "651"],
-            "subject_ind2": ["0", "5", "6"],
+            "subject_ind2": ["0", "1", "5", "6"],
             "genre_ind1": ["_"],
-            "genre_ind2": ["0", "2"],
-            "genre_codes": list(GENRE_CODES),
+            "genre_ind2": ["0", "1", "2"],
+            "genre_codes": GENRE_CODES + RB_GENRE_CODES,
+            "genre_single_a": True,
             "require_6xx": True,
             "vocabularies": [
                 {"label": "LCSH", "languages": [], "ind2": ["0"], "genre_codes": ["lcgft"]},
@@ -137,18 +144,22 @@ AREA = Area(
             ],
             "matches": [
                 {"leader06": [], "leader07": [], "if_place": "008/24-27", "if_test": "contains", "if_value": "m",
-                 "then_place": "655 $a", "then_test": "is", "then_value": "Academic theses", "both_ways": False,
+                 "then_place": "655 $a", "then_test": "is", "then_value": "Academic theses", "both_ways": True,
                  "message": ""},
                 {"leader06": [], "leader07": [], "if_place": "008/24-27", "if_test": "contains", "if_value": "m",
-                 "then_place": "502", "then_test": "exists", "then_value": "", "both_ways": False, "message": ""},
+                 "then_place": "502", "then_test": "exists", "then_value": "", "both_ways": True, "message": ""},
             ],
             "removals": [
-                {"tags": ["653", "654", "662", "688", "69X"], "ind1": [], "ind2": [], "subfield": "", "test": "",
+                {"tags": ["653", "654", "662", "688"], "ind1": [], "ind2": [], "subfield": "", "test": "",
                  "values": [], "action": "remove"},
-                {"tags": ["6XX"], "ind1": [], "ind2": ["1", "4"], "subfield": "", "test": "", "values": [],
+                {"tags": ["69X"], "ind1": [], "ind2": [], "subfield": "5", "test": "is not", "values": ["CaAEU"],
                  "action": "remove"},
-                {"tags": ["6XX"], "ind1": [], "ind2": ["7"], "subfield": "2", "test": "is not",
-                 "values": list(GENRE_CODES), "action": "remove"},
+                {"tags": ["6XX"], "ind1": [], "ind2": ["3", "4"], "subfield": "", "test": "", "values": [],
+                 "action": "remove"},
+                {"tags": list(SUBJECT_7_REMOVED), "ind1": [], "ind2": ["7"], "subfield": "", "test": "",
+                 "values": [], "action": "remove"},
+                {"tags": ["655"], "ind1": [], "ind2": ["7"], "subfield": "2", "test": "is not",
+                 "values": GENRE_CODES + RB_GENRE_CODES, "action": "remove"},
             ],
         },
     },
@@ -156,7 +167,8 @@ AREA = Area(
 
 # What the NLM rule set means as a profile: NLM's validator exactly as it was.
 NLM_PROFILE = {"nlm_checks": list(NLM_GROUPS), "ignore_999": False, "fix_040b": True, "subject_tags": [],
-               "subject_ind2": [], "genre_ind1": [], "genre_ind2": [], "genre_codes": [], "require_6xx": False,
+               "subject_ind2": [], "genre_ind1": [], "genre_ind2": [], "genre_codes": [], "genre_single_a": False,
+               "require_6xx": False,
                "vocabularies": [], "matches": [], "removals": [], "nlm": True}
 
 
@@ -222,6 +234,11 @@ def checks(record_xml: str, values: dict) -> list[str]:
                 ind = f"{_ind(f.get('ind1', ' '))} {_ind(f.get('ind2', ' '))}"
                 out.append(f"CATALOGER: 655 has indicators {ind}" + (f" and $2 {', '.join(sorted(twos))}" if twos else "")
                            + f"; accepted: {'; '.join(allowed)}.")
+
+    if values.get("genre_single_a"):
+        for f in fields:
+            if f.get("tag") == "655" and f.get("ind1", " ") == " " and len(fr.subfield_values(f, "a")) > 1:
+                out.append(f"CATALOGER: {line(f)} has 1st indicator blank but more than one $a.")
 
     if values.get("require_6xx") and not any(f.get("tag", "").startswith("6") for f in fields):
         out.append("CATALOGER: The record has no subject or genre field (6XX).")

@@ -8,6 +8,10 @@ values are checked against Alma before anything is created:
   - the material type and item policy exist (Alma's code tables; a description works too)
   - no item in Alma has the barcode (and, for a batch, no other row uses it)
 If creating the item fails after the holding was made, the holding is deleted again.
+
+When Alma already has the record and the rules say to add to it (Fairfax, 2026-12-22), the item
+goes on the record's holding for the same library and location (existing_holding), or on a new
+holding there if it has none; the bib itself isn't changed.
 """
 
 import datetime
@@ -27,6 +31,7 @@ class ItemRequest:
     policy: str = ""
     statistics_note: str = ""
     receiving_date: bool = False
+    received: str = ""                  # YYYY-MM-DD chosen on the form; "" = the day the item is created
     scheme: str = " "
     problems: list[str] = field(default_factory=list)
 
@@ -57,6 +62,7 @@ def request_from(values: dict, given: dict) -> ItemRequest:
                        policy=g.get("item_policy") or str(values.get("item_policy") or "").strip(),
                        statistics_note=str(values.get("statistics_note_1") or "").strip(),
                        receiving_date=bool(values.get("receiving_date")),
+                       received=g.get("receiving_date", ""),
                        scheme=values.get("shelving_scheme") or " ")
 
 
@@ -173,7 +179,7 @@ def item_xml(req: ItemRequest) -> str:
     if req.statistics_note:
         ET.SubElement(data, "statistics_note_1").text = req.statistics_note
     if req.receiving_date:
-        ET.SubElement(data, "arrival_date").text = datetime.date.today().isoformat() + "Z"
+        ET.SubElement(data, "arrival_date").text = (req.received or datetime.date.today().isoformat()) + "Z"
     return ET.tostring(item, encoding="unicode")
 
 
@@ -186,33 +192,48 @@ def call_number_parts(record: ET.Element) -> tuple[str, list[str]]:
     return h, [(s.text or "").strip() for s in f090.findall("subfield[@code='b']") if (s.text or "").strip()]
 
 
+def existing_holding(client: AlmaClient, mms_id: str, library: str, location: str) -> str:
+    """The id of bib mms_id's holding in that library and location, or "" if it has none."""
+    for h in ET.fromstring(client.get_xml(f"bibs/{mms_id}/holdings")).findall("holding"):
+        if (h.findtext("library") or "").strip() == library and (h.findtext("location") or "").strip() == location:
+            return h.findtext("holding_id") or ""
+    return ""
+
+
 def create(ctx, client: AlmaClient, mms_id: str, req: ItemRequest, record: ET.Element, tool: str,
-           serial: bool = False) -> tuple[bool, str]:
-    """Create the holding and the item under bib mms_id. (ok, what happened). If the item
-    fails, the holding is deleted again."""
+           serial: bool = False, holding_id: str = "", new_bib: bool = True) -> tuple[bool, str]:
+    """Create the holding (unless holding_id is an existing one) and the item under bib mms_id.
+    (ok, what happened). If the item fails, a holding made here is deleted again."""
+    done = f"Bib {mms_id} created; " if new_bib else f"Existing bib {mms_id}: "
     def log_write(action: str, **ids):
         audit(ctx.settings, user=ctx.user, tool=tool, run=ctx.run.name, step="create", environment=ctx.environment,
               event="alma_write", action=action, mms_id=mms_id, **ids)
 
     if req.barcode and client.barcode_in_use(req.barcode):
-        return False, f"Bib {mms_id} created; no holding or item: barcode {req.barcode} is now used by another item."
-    h, i = call_number_parts(record)
-    try:
-        hid = ET.fromstring(client.post_xml(f"bibs/{mms_id}/holdings", holding_xml(req, h, i, serial))).findtext("holding_id") or ""
-    except AlmaError as e:
-        return False, f"Bib {mms_id} created; the holding failed: {e}"
-    log_write("POST holding", holding_id=hid)
+        return False, f"{done}no item: barcode {req.barcode} is now used by another item."
+    hid, made = holding_id, False
+    if not hid:
+        h, i = call_number_parts(record)
+        try:
+            hid = ET.fromstring(client.post_xml(f"bibs/{mms_id}/holdings", holding_xml(req, h, i, serial))).findtext("holding_id") or ""
+        except AlmaError as e:
+            return False, f"{done}the holding failed: {e}"
+        made = True
+        log_write("POST holding", holding_id=hid)
     try:
         item = ET.fromstring(client.post_xml(f"bibs/{mms_id}/holdings/{hid}/items", item_xml(req)))
     except AlmaError as e:
+        if not made:
+            return False, f"{done}the item failed on existing holding {hid}: {e}"
         try:
             client.delete(f"bibs/{mms_id}/holdings/{hid}")
             log_write("DELETE holding (item failed)", holding_id=hid)
-            return False, f"Bib {mms_id} created; the item failed ({e}), so its holding was removed again."
+            return False, f"{done}the item failed ({e}), so its holding was removed again."
         except AlmaError as e2:
-            return False, (f"Bib {mms_id} and holding {hid} created; the item failed ({e}) and the holding "
+            return False, (f"{done}holding {hid} created; the item failed ({e}) and the holding "
                            f"couldn't be removed ({e2}). Remove or finish it in Alma.")
     pid = item.findtext("item_data/pid") or ""
     barcode = item.findtext("item_data/barcode") or req.barcode
     log_write("POST item", holding_id=hid, item_id=pid, barcode=barcode)
-    return True, f"Bib {mms_id}, holding {hid}, item {pid} (barcode {barcode})"
+    where = f"holding {hid}" + ("" if made else " (existing)")
+    return True, f"Bib {mms_id}, {where}, item {pid} (barcode {barcode})"

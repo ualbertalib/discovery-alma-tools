@@ -116,7 +116,11 @@ def test_scores_come_from_the_rules():
     rec = oclc.parse_record(marcxml(1, extra='<datafield tag="042" ind1=" " ind2=" "><subfield code="a">lccopycat'
                                                '</subfield></datafield><datafield tag="050" ind1="0" ind2="0">'
                                                '<subfield code="a">QA76</subfield></datafield>'))
-    assert oclc.field_points(rec, UAL) == (50, ["042 +30", "050, 055 +20"])
+    assert oclc.field_points(rec, UAL) == (70, ["042 +50", "050, 055 +20"])
+    both = oclc.parse_record(marcxml(1, extra="<datafield tag=\"050\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">QA76</subfield>"
+                                              "</datafield><datafield tag=\"055\" ind1=\" \" ind2=\"4\"><subfield code=\"a\">QA76</subfield>"
+                                              "</datafield>"))
+    assert oclc.field_points(both, UAL) == (20, ["050, 055 +20"])          # counted once
 
 
 class FakeWorldCat:
@@ -394,3 +398,166 @@ def test_ebook_batch(capsys, tmp_path):
     assert portfolio.findtext("linking_details/parser_parameters_override") == "bkey=10.1000/xyz20"
     assert portfolio.find("license") is None
     assert (run_path(name) / "outputs" / "results.xlsx").exists()
+
+
+# ---------------------------------------------------------------- Fairfax's additions (2026-12-22)
+
+
+def use_oclc_rules(**changes):
+    from alma_tools import rules
+    rules.save_profile(load_settings(), "alice", "oclc", "UAL", dict(UAL, **changes))
+
+
+def holdings_answer(*holdings):
+    body = "".join(f"<holding><holding_id>{h}</holding_id><library>{lib}</library><location>{loc}</location></holding>"
+                   for h, lib, loc in holdings)
+    return f'<holdings total_record_count="{len(holdings)}">{body}</holdings>'
+
+
+def existing_bib(mms_id):
+    return (f"<bib><mms_id>{mms_id}</mms_id><record><leader>00000cam a2200000 i 4500</leader>"
+            f'<controlfield tag="001">{mms_id}</controlfield><datafield tag="090" ind1=" " ind2=" ">'
+            f'<subfield code="a">QA76</subfield><subfield code="b">.E9</subfield></datafield></record></bib>')
+
+
+def test_ual_removals_from_incoming_records():
+    extra = "".join(f'<datafield tag="{t}" ind1=" " ind2="{i}"><subfield code="a">{a}</subfield>{s}</datafield>'
+                    for t, i, a, s in (("650", "3", "Sidelined", ""), ("650", "1", "Kids", ""),
+                                       ("691", " ", "Ours", '<subfield code="5">CaAEU</subfield>'),
+                                       ("656", "2", "MeSH occupation", ""),
+                                       ("655", "7", "Bindings", '<subfield code="2">rbbin</subfield>'),
+                                       ("655", "7", "Comics", '<subfield code="2">lcgft</subfield>')))
+    report = {}
+    out = oclc.normalize(marcxml(1, extra=extra), rules=UAL, report=report)
+    for gone in ("Sidelined", "Kids", "Ours", "MeSH occupation", "Bindings"):
+        assert gone not in out, gone
+    assert "Comics" in out
+
+
+@responses.activate
+def test_590_note_and_shelving_scheme_0(capsys):
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer())
+    mock_worldcat([brief(20)], {"20": marcxml(20, extra='<datafield tag="590" ind1=" " ind2=" "><subfield code="a">'
+                                                         'Their copy.</subfield><subfield code="5">XYZ</subfield></datafield>')})
+    alma = Posts()
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=HSS",
+                   "--set", "location=stacks", "--set", "barcode=3162101",
+                   "--set", "note_590=University of Alberta copy in the  Smith collection.",
+                   "--set", "receiving_date=2026-11-30")
+    assert run(name) == EXIT_OK
+    shown = next(s for s in result(name)["sections"] if s["title"] == "The record that would be created")["text"]
+    assert "590 __ $a University of Alberta copy in the Smith collection. $5 CaAEU" in shown
+    assert "Their copy" not in shown                                     # WorldCat's 590 $5 removed first
+    assert run(name, step="create") == EXIT_OK
+    (_, bib), (_, hold), (_, item) = alma.bodies
+    assert ET.fromstring(hold).find(".//datafield[@tag='852']").get("ind1") == "0"
+    assert ET.fromstring(item).findtext("item_data/arrival_date") == "2026-11-30Z"
+
+
+@responses.activate
+def test_a_receiving_date_must_be_a_date(capsys):
+    mock_conf()
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}",
+                   "--set", "receiving_date=30/11/2026")
+    assert run(name) == EXIT_FAILED
+    assert "isn't a date like 2026-12-31" in result(name)["summary"]
+
+
+@responses.activate
+def test_already_in_alma_is_skipped_by_default(capsys):
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer(["991555"]))
+    alma = Posts()
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=HSS",
+                   "--set", "location=stacks", "--set", "barcode=3162101")
+    assert run(name) == EXIT_FAILED
+    res = result(name)
+    assert "skipped, as the rules say" in res["summary"] and res["actions"] == []
+    assert alma.bodies == [] and not any("worldcat" in c.request.url for c in responses.calls)
+
+
+@responses.activate
+def test_already_in_alma_can_get_the_item_on_its_holding(capsys):
+    use_oclc_rules(existing="add")
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer(["991555"]))
+    responses.get(f"{BASE}/bibs/991555/holdings", body=holdings_answer(("22111", "BSJ", "ref"), ("22555", "HSS", "stacks")))
+    responses.get(f"{BASE}/bibs/991555", body=existing_bib("991555"))
+    alma = Posts()
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=HSS",
+                   "--set", "location=stacks", "--set", "barcode=3162101")
+    assert run(name) == EXIT_OK
+    assert "on its holding 22555 in HSS / stacks" in result(name)["summary"]
+    assert run(name, step="create") == EXIT_OK
+    assert [p for p, _ in alma.bodies] == ["bibs/991555/holdings/22555/items"]     # no new bib, no new holding
+    assert "(existing)" in result(name, "create")["summary"]
+
+
+@responses.activate
+def test_already_in_alma_without_a_holding_there_gets_a_new_one(capsys):
+    use_oclc_rules(existing="add")
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer(["991555"]))
+    responses.get(f"{BASE}/bibs/991555/holdings", body=holdings_answer(("22111", "BSJ", "ref")))
+    responses.get(f"{BASE}/bibs/991555", body=existing_bib("991555"))
+    alma = Posts()
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=HSS",
+                   "--set", "location=stacks", "--set", "barcode=3162101")
+    assert run(name) == EXIT_OK and "a new holding" in result(name)["summary"]
+    assert run(name, step="create") == EXIT_OK
+    (hold_path, hold), (item_path, _) = alma.bodies
+    assert hold_path == "bibs/991555/holdings" and item_path == "bibs/991555/holdings/22777/items"
+    f852 = ET.fromstring(hold).find(".//datafield[@tag='852']")
+    assert [(s.get("code"), s.text) for s in f852] == [("b", "HSS"), ("c", "stacks"), ("h", "QA76"), ("i", ".E9")]
+
+
+@responses.activate
+def test_already_in_alma_twice_is_still_skipped(capsys):
+    use_oclc_rules(existing="add")
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer(["991555", "991556"]))
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=HSS",
+                   "--set", "location=stacks", "--set", "barcode=3162101")
+    assert run(name) == EXIT_FAILED
+    assert "more than once" in result(name)["summary"] and result(name)["actions"] == []
+
+
+@responses.activate
+def test_print_batch_adds_to_existing_records_and_takes_590_and_date_columns(capsys, tmp_path):
+    use_oclc_rules(existing="add")
+    mock_conf()
+    mock_alma_codes()
+    responses.add_callback(responses.GET, SRU, callback=lambda r: (200, {}, sru_answer(["991555"] if "9780000000002" in r.url else [])))
+    responses.get(f"{BASE}/bibs/991555/holdings", body=holdings_answer(("22555", "BSJ", "ref")))
+    responses.get(f"{BASE}/bibs/991555", body=existing_bib("991555"))
+    mock_worldcat([brief(20)], {"20": marcxml(20, extra='<datafield tag="020" ind1=" " ind2=" "><subfield code="a">'
+                                                         '9780000000001</subfield></datafield>')})
+    alma = Posts()
+    wb = openpyxl.Workbook()
+    for row in (["ISBN", "Barcode", "Library", "Location", "Receiving date", "590"],
+                ["9780000000001", "111", "HSS", "stacks", "2026-12-01", "University of Alberta copy in the Smith collection."],
+                ["9780000000002", "112", "BSJ", "ref", "", ""],
+                ["9780000000001", "113", "HSS", "stacks", "yesterday", ""]):
+        wb.active.append(row)
+    path = tmp_path / "books.xlsx"
+    wb.save(path)
+    name = new_run(capsys, "oclc_print_batch", "--user", "alice", "--file", f"spreadsheet={path}",
+                   "--set", "receiving_date=2026-12-02")
+    assert run(name) == EXIT_OK
+    rows = next(s for s in result(name)["sections"] if s["title"] == "Books")["rows"]
+    assert [r[2] for r in rows] == ["Will create", "Will add item", "Problem"]
+    assert "holding 22555" in rows[1][3] and "isn't a date" in rows[2][3]
+    record = (run_path(name) / "work" / "records" / "2.xml").read_text()
+    assert "Smith collection" in record and "CaAEU" in record
+    assert run(name, step="create") == EXIT_OK
+    paths = [p for p, _ in alma.bodies]
+    assert paths == ["bibs", "bibs/99777000001/holdings", "bibs/99777000001/holdings/22777/items",
+                     "bibs/991555/holdings/22555/items"]
+    assert ET.fromstring(alma.bodies[2][1]).findtext("item_data/arrival_date") == "2026-12-01Z"
+    assert ET.fromstring(alma.bodies[3][1]).findtext("item_data/arrival_date") == "2026-12-02Z"   # the form's date

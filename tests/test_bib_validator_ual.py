@@ -63,26 +63,35 @@ def test_040b_is_reported_not_changed_for_ual():
 
 
 def test_subject_indicators_and_655_vocabularies():
-    xml = record(df("650", [("a", "Art."), ("2", "aat")], ind2="7"), df("651", [("a", "Alberta.")], ind2="0"),
+    xml = record(df("650", [("a", "Art.")], ind2="2"), df("651", [("a", "Alberta.")], ind2="0"),
+                 df("650", [("a", "Kids.")], ind2="1"),
                  df("655", [("a", "Maps.")], ind2="0"), df("655", [("a", "Atlases")], ind2="2"),
                  df("655", [("a", "Academic theses."), ("2", "lcgft")], ind2="7"),
                  df("655", [("a", "Posters."), ("2", "lcgft")], ind1="1", ind2="7"))
     c = check(xml, UAL)
-    assert has(c["manual"], "650 has 2nd indicator 7; accepted: 0, 5, 6.")
+    assert has(c["manual"], "650 has 2nd indicator 2; accepted: 0, 1, 5, 6.")
+    assert not has(c["manual"], "650 has 2nd indicator 1")                    # LC children's headings accepted
     assert not has(c["manual"], "651 has")
     genre = [m for m in c["manual"] if m.startswith("CATALOGER: 655 has")]
-    assert len(genre) == 1 and "indicators 1 7" in genre[0] and "blank 0; blank 2; blank 7 with $2 lcgft" in genre[0]
+    assert len(genre) == 1 and "indicators 1 7" in genre[0] and "blank 0; blank 1; blank 2; blank 7 with $2 lcgft" in genre[0]
 
 
 def test_fields_are_removed_by_the_rules_and_shown_first():
     xml = record(LCSH, df("653", [("a", "keyword")]), df("690", [("a", "local")]),
-                 df("650", [("a", "Kids")], ind2="1"), df("650", [("a", "Dogs"), ("2", "fast")], ind2="7"),
-                 df("655", [("a", "Fiction."), ("2", "gsafd")], ind2="7"))
+                 df("691", [("a", "Our collection"), ("5", "CaAEU")]),
+                 df("650", [("a", "Kids")], ind2="1"), df("650", [("a", "Sidelined")], ind2="3"),
+                 df("650", [("a", "Art"), ("2", "aat")], ind2="7"), df("650", [("a", "Dogs"), ("2", "fast")], ind2="7"),
+                 df("655", [("a", "Fiction."), ("2", "gsafd")], ind2="7"),
+                 df("655", [("a", "Bindings."), ("2", "rbbin")], ind2="7"),
+                 df("656", [("a", "Bookbinders."), ("2", "lcsh")], ind2="7"))
     c = check(xml, UAL)
     removed = [m for m in c["auto"] if m.startswith("Remove ")]
-    assert len(removed) == 5
+    assert len(removed) == 6                                  # 653, 690, 650 _3, both 650 _7, 655 gsafd
     assert all(f'tag="{t}"' not in c["corrected"] for t in ("653", "690"))
-    assert "Kids" not in c["corrected"] and "fast" not in c["corrected"] and "gsafd" not in c["corrected"]
+    assert "Sidelined" not in c["corrected"] and "aat" not in c["corrected"] and "fast" not in c["corrected"]
+    assert "gsafd" not in c["corrected"]
+    for kept in ("Our collection", "Kids", "rbbin", "Bookbinders"):        # 69X $5 CaAEU, 6XX _1, rb codes, 656 _7
+        assert kept in c["corrected"], kept
     assert not has(c["manual"], "650 has 2nd indicator")        # removed, so not also reported
     assert not has(c["remaining"], "Remove ")
 
@@ -106,7 +115,7 @@ def test_theses_need_a_655_and_a_502():
                   df("655", [("a", "Academic theses."), ("2", "lcgft")], ind2="7"), f008=thesis)
     assert not has(check(both, UAL)["manual"], "008/24-27")
     genre_only = record(LCSH, df("655", [("a", "Academic theses."), ("2", "lcgft")], ind2="7"))
-    assert not has(check(genre_only, UAL)["manual"], "008/24-27")                    # one way only, for now
+    assert has(check(genre_only, UAL)["manual"], 'so it should have 008/24-27 containing "m"')    # both ways now
 
 
 @responses.activate
@@ -132,3 +141,10 @@ def test_a_changed_profile_is_used_and_the_run_keeps_its_copy(settings, capsys):
     from alma_tools.runs import open_run
     copy = json.loads((open_run(load_settings(), name).work / "rules-bib_validator.json").read_text())
     assert copy["profile"] == "Strict" and copy["values"]["require_6xx"] is True
+
+
+def test_655_with_first_indicator_blank_has_one_a():
+    two = record(LCSH, df("655", [("a", "Maps."), ("a", "Atlases.")], ind2="0"))
+    assert has(check(two, UAL)["manual"], "1st indicator blank but more than one $a")
+    one = record(LCSH, df("655", [("a", "Maps.")], ind2="0"))
+    assert not has(check(one, UAL)["manual"], "more than one $a")
