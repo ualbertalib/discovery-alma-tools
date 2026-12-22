@@ -47,7 +47,7 @@ def _check_replacement(row: dict) -> dict:
     try:
         find, replace = dotnet_to_python(row.get("find", ""), row.get("replace", ""))
         pattern = re.compile(find)
-        pattern.sub(replace, "=050  \\4$aQA76.73$bL88 2020")
+        pattern.sub(replace, "QA76.73 .L88 2020")
     except re.error as e:
         return {"find": f"This isn't a regular expression Alma Tools understands: {e}."}
     except (IndexError, KeyError) as e:
@@ -55,6 +55,16 @@ def _check_replacement(row: dict) -> dict:
     if not row.get("find"):
         return {"find": "Give the text or expression to find."}
     return {}
+
+
+def _check_ranges(values: list[str]) -> str:
+    from .oclc import parse_range
+    for v in values:
+        try:
+            parse_range(v)
+        except ValueError as e:
+            return str(e)
+    return ""
 
 
 def _check_points_row(row: dict) -> dict:
@@ -106,14 +116,18 @@ AREA = Area(
                 help="Added after the 590 $a text staff give on the form or in the spreadsheet."),
         Setting("callnumber_sources", "Call number from (in order)", "codes",
                 help="The first of these fields the record has is made into an 090."),
+        Setting("callnumber_next_ranges", "Use the next field instead for these class numbers", "codes",
+                check=_check_ranges,
+                help="e.g. PR9180-9199.4: an 050 in this range is passed over for the 055, if the record has one. "
+                     "The ends are included."),
         Setting("callnumber_replacements", "Call number formatting (find and replace)", "table",
                 columns=(Column("find", "Find (regular expression)", width="22em"),
                          Column("replace", "Replace with", width="16em")),
                 check_row=_check_replacement,
-                help="Applied in order to the field written as MarcEdit shows it, e.g. =050  \\4$aQA76.73$bL88 2020, "
-                     "so MarcEdit expressions can be pasted as they are ($1 for groups). If the result starts with =090 "
-                     "it is used as it is; otherwise its subfields go into an 090. The 090 $a and $b become the "
-                     "holding's 852 $h and $i."),
+                help="As in MarcEdit's Edit Subfield utility on 090 $a: the 050/055 $a and $b are joined with a "
+                     "space (e.g. QA76.73 .L88 2020), then each row is applied in order, so MarcEdit expressions can be "
+                     "pasted as they are ($1 for groups; type spaces as spaces). Extra spaces are removed at the end. "
+                     "The result is the 090 $a and the holding's 852 $h."),
         Setting("shelving_scheme", "Shelving scheme (852 1st indicator)", "choice",
                 choices=((" ", "No information"), ("0", "Library of Congress"), ("1", "Dewey"),
                          ("2", "National Library of Medicine"), ("8", "Other scheme"))),
@@ -151,7 +165,10 @@ AREA = Area(
                  "values": list(GENRE_CODES)},
             ],
             "callnumber_sources": ["050", "055"],
-            "callnumber_replacements": [],
+            "callnumber_next_ranges": ["PR9180-9199.4", "PQ3900-3919.3", "F1001-1145.2"],
+            "callnumber_replacements": [{"find": r" \.", "replace": " "},
+                                        {"find": r"(\.)([A-Z])", "replace": " $2"},
+                                        {"find": r"([A-Z]{1,})(.*)", "replace": "$1 $2"}],
             "existing": "skip",
             "local_note_code": "CaAEU",
             "shelving_scheme": "0",

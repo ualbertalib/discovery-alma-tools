@@ -150,7 +150,8 @@ def check(req: ItemRequest, codes: AlmaCodes, values: dict, used_barcodes: set[s
     return req
 
 
-def holding_xml(req: ItemRequest, call_h: str = "", call_i: list[str] = (), serial: bool = False) -> str:
+def holding_xml(req: ItemRequest, call_h: str = "", serial: bool = False) -> str:
+    """UAL puts the whole call number in 852 $h and doesn't use $i (cataloguer, 2026-12-18)."""
     today = datetime.date.today().strftime("%y%m%d")
     holding = ET.Element("holding")
     rec = ET.SubElement(holding, "record")
@@ -162,8 +163,6 @@ def holding_xml(req: ItemRequest, call_h: str = "", call_i: list[str] = (), seri
     ET.SubElement(f852, "subfield", {"code": "c"}).text = req.location
     if call_h:
         ET.SubElement(f852, "subfield", {"code": "h"}).text = call_h
-    for i in call_i:
-        ET.SubElement(f852, "subfield", {"code": "i"}).text = i
     return ET.tostring(holding, encoding="unicode")
 
 
@@ -183,13 +182,12 @@ def item_xml(req: ItemRequest) -> str:
     return ET.tostring(item, encoding="unicode")
 
 
-def call_number_parts(record: ET.Element) -> tuple[str, list[str]]:
-    """The 090 $a and $b of a prepared record, for the holding's 852 $h and $i."""
+def call_number(record: ET.Element) -> str:
+    """The whole 090 ($a, and any $b on an existing record) of a record, for the holding's 852 $h."""
     f090 = record.find("datafield[@tag='090']")
     if f090 is None:
-        return "", []
-    h = " ".join((s.text or "").strip() for s in f090.findall("subfield[@code='a']")).strip()
-    return h, [(s.text or "").strip() for s in f090.findall("subfield[@code='b']") if (s.text or "").strip()]
+        return ""
+    return " ".join((s.text or "").strip() for s in f090 if s.get("code") in ("a", "b") and (s.text or "").strip())
 
 
 def existing_holding(client: AlmaClient, mms_id: str, library: str, location: str) -> str:
@@ -213,9 +211,9 @@ def create(ctx, client: AlmaClient, mms_id: str, req: ItemRequest, record: ET.El
         return False, f"{done}no item: barcode {req.barcode} is now used by another item."
     hid, made = holding_id, False
     if not hid:
-        h, i = call_number_parts(record)
         try:
-            hid = ET.fromstring(client.post_xml(f"bibs/{mms_id}/holdings", holding_xml(req, h, i, serial))).findtext("holding_id") or ""
+            hid = ET.fromstring(client.post_xml(f"bibs/{mms_id}/holdings",
+                                                holding_xml(req, call_number(record), serial))).findtext("holding_id") or ""
         except AlmaError as e:
             return False, f"{done}the holding failed: {e}"
         made = True

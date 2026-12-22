@@ -278,28 +278,68 @@ def parse_mnemonic(line: str) -> tuple[str, str, str, list[tuple[str, str]]] | N
     return m.group(1), ind(m.group(2)), ind(m.group(3)), subs
 
 
-def call_number(record: ET.Element, values: dict) -> tuple[ET.Element | None, str]:
-    """The UAL 090 made from the record's 050 or 055 (the rules' sources, in order) with the rules'
-    find-and-replace list, and a note for the page. (None, why) if there's nothing to make it from."""
+CLASS_RE = re.compile(r"^\s*([A-Z]{1,3})\s*(\d+(?:\.\d+)?)")
+RANGE_RE = re.compile(r"^([A-Z]{1,3})(\d+(?:\.\d+)?)-(?:([A-Z]{1,3}))?(\d+(?:\.\d+)?)$")
+
+
+def parse_range(text: str) -> tuple[str, float, float]:
+    """"PR9180-9199.4" -> ("PR", 9180.0, 9199.4). ValueError if it isn't a class number range."""
+    m = RANGE_RE.match(text.strip().upper().replace(" ", ""))
+    if not m or (m.group(3) and m.group(3) != m.group(1)) or float(m.group(2)) > float(m.group(4)):
+        raise ValueError(f"“{text}” isn't a range like PR9180-9199.4.")
+    return m.group(1), float(m.group(2)), float(m.group(4))
+
+
+def in_ranges(class_text: str, ranges) -> str:
+    """The range class_text (e.g. "PR9199.3.A5") is in, or ""."""
+    m = CLASS_RE.match(class_text or "")
+    if not m:
+        return ""
+    for r in ranges or ():
+        try:
+            letters, low, high = parse_range(r)
+        except ValueError:
+            continue
+        if m.group(1) == letters and low <= float(m.group(2)) <= high:
+            return r
+    return ""
+
+
+def call_number(record: ET.Element, values: dict) -> tuple[ET.Element | None, str, list[str]]:
+    """The UAL 090 made from the record's 050 or 055 (the rules' sources, in order), a note for the
+    page, and what staff should check afterwards. (None, why, checks) if there's nothing to make it from.
+
+    As UAL does it in MarcEdit (cataloguer, 2026-12-18): the source's $a and $b, joined with a space,
+    become the 090 $a, then the rules' find-and-replace list is applied to that $a. The whole call
+    number is in $a (no $b). A source whose class number is in the rules' ranges is passed over for
+    the next one (an 050 in Canadian literature and history, when there's an 055)."""
     from .oclc_rules import dotnet_to_python
-    source = next((f for tag in values.get("callnumber_sources") or () for f in record.findall(f"datafield[@tag='{tag}']")),
-                  None)
-    if source is None:
-        return None, "no " + " or ".join(values.get("callnumber_sources") or ["050"]) + " to make a call number from"
-    line = mnemonic(source)
+    found = [f for tag in values.get("callnumber_sources") or () for f in record.findall(f"datafield[@tag='{tag}']")]
+    sources = " or ".join(values.get("callnumber_sources") or ["050"])
+    if not found:
+        return None, f"no {sources} to make a call number from", [f"No {sources}: no call number; add one in Alma."]
+    source, note = found[0], ""
+    ranges = values.get("callnumber_next_ranges") or ()
+    for later in found[1:]:
+        hit = in_ranges(source.findtext("subfield[@code='a']") or "", ranges)
+        if not hit or later.get("tag") == source.get("tag"):
+            break
+        note = f" (the {source.get('tag')} is in {hit})"
+        source = later
+    a = " ".join((s.text or "").strip() for s in source.findall("subfield[@code='a']"))
+    b = " ".join((s.text or "").strip() for s in source.findall("subfield[@code='b']"))
+    text = f"{a} {b}".strip()
     for row in values.get("callnumber_replacements") or ():
         find, replace = dotnet_to_python(row.get("find", ""), row.get("replace", ""))
-        line = re.sub(find, replace, line)
-    parsed = parse_mnemonic(line)
-    if parsed is None or not parsed[3]:
-        return None, f"the call number formatting turned {mnemonic(source)} into “{line}”, which isn't a field"
-    tag, ind1, ind2, subs = parsed
-    if tag != "090":
-        ind1 = ind2 = " "
-    f090 = ET.Element("datafield", {"tag": "090", "ind1": ind1, "ind2": ind2})
-    for code, text in subs:
-        ET.SubElement(f090, "subfield", {"code": code}).text = text
-    return f090, f"from {source.get('tag')}"
+        text = re.sub(find, replace, text)
+    text = " ".join(text.split())
+    checks = [] if b else [f"The {source.get('tag')} has no $b: check the call number."]
+    if not text:
+        return None, f"the call number formatting left nothing of {mnemonic(source)}", \
+            [f"No call number made from the {source.get('tag')}; add one in Alma."]
+    f090 = ET.Element("datafield", {"tag": "090", "ind1": " ", "ind2": " "})
+    ET.SubElement(f090, "subfield", {"code": "a"}).text = text
+    return f090, f"from {source.get('tag')}{note}", checks
 
 
 def field_line(field: ET.Element) -> str:
@@ -317,7 +357,7 @@ def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
             cleanup is False), and an 090 is made from the 050/055 with its call number formatting
             (unless make_call_number is False). Leave out for neither.
     report: if given, filled with "removed" (lines of the removed fields) and "callnumber" (the
-            090 as a line, or "") and "callnumber_note".
+            090 as a line, or ""), "callnumber_note" and "callnumber_checks" (what to check in Alma).
 
     Always: the 001 loses its ocm/ocn/on prefix, 035s with "(OCoLC)ocm..." numbers are dropped,
     035 subfields are put in $9 $a $z order and duplicates removed, and fields are sorted by tag.
@@ -329,7 +369,7 @@ def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
     """
     record = parse_record(marcxml)
     report = report if report is not None else {}
-    report.update({"removed": [], "callnumber": "", "callnumber_note": ""})
+    report.update({"removed": [], "callnumber": "", "callnumber_note": "", "callnumber_checks": []})
     if rules and cleanup:
         removals = [fr.FieldRule.from_row(r) for r in rules.get("removals") or ()]
         for f in list(record):
@@ -389,8 +429,8 @@ def normalize(marcxml: str, nlm_cleanup: bool = False, nlm_fields: bool = False,
     for tag, subs in extra_fields:
         add(tag, subs)
     if rules and make_call_number:
-        f090, note = call_number(record, rules)
-        report["callnumber_note"] = note
+        f090, note, checks = call_number(record, rules)
+        report["callnumber_note"], report["callnumber_checks"] = note, checks
         if f090 is not None:
             for old in record.findall("datafield[@tag='090']"):
                 record.remove(old)

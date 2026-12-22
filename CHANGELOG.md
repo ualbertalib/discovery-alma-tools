@@ -21,6 +21,11 @@ until someone changes them on the Rules page.
 - **590 local note:** Book, Journal and eBook batch have a Local note (590 $a) field and the Print batch a 590 column;
   the record gets `590 __ $a <text> $5 CaAEU` (the $5 is a rules setting).
 - **Receiving date** can be chosen (form field; Print batch column), otherwise the day the item is created.
+- **Call numbers (OCLC to Alma):** built as UAL does in MarcEdit: the 050/055 $a and $b joined with a space, then
+  UAL's three find-and-replace steps (now the UAL starting values), all in 090 $a; the holding gets the whole call
+  number in 852 $h (no $i). The find-and-replace list now works on that $a text, not on the whole field line. An 050
+  in PR9180-9199.4, PQ3900-3919.3 or F1001-1145.2 gives way to the 055 (a new Rules setting). Records with no 050/055,
+  or no $b, are still created and are flagged (on the page, and in a Check column in the Print batch's sheets).
 - **Already in Alma:** still skipped and reported by default. A rules profile can instead add the holding and item to
   the existing record, on its holding for the same library and location if it has one.
 

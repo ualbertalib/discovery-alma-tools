@@ -172,17 +172,17 @@ def test_ual_cleanup_and_call_number():
              '</subfield></datafield><datafield tag="650" ind1=" " ind2="2"><subfield code="a">MeSH</subfield></datafield>'
              '<datafield tag="655" ind1=" " ind2="7"><subfield code="a">Fiction</subfield><subfield code="2">gsafd'
              '</subfield></datafield><datafield tag="938" ind1=" " ind2=" "><subfield code="a">x</subfield></datafield>')
-    values = dict(UAL, callnumber_replacements=[{"find": r"(\$a[A-Z]+)(\d)", "replace": "$1 $2"}])
+    values = UAL
     report = {}
     rec = ET.fromstring(oclc.normalize(marcxml(1, extra=extra), rules=values, report=report))
     tags = [f.get("tag") for f in rec.findall("datafield")]
     assert "856" not in tags and "938" not in tags and "500" not in tags and "655" not in tags
     assert [f.findtext("subfield") for f in rec.findall("datafield[@tag='650']")] == ["Subject"]   # 650 _0 kept
-    assert report["callnumber"] == "090 __ $a QA 76.73 $b L88 2020"
+    assert report["callnumber"] == "090 __ $a QA 76.73 L88 2020"
     assert len(rec.findall("datafield[@tag='090']")) == 1 and "950" not in tags
     assert len(report["removed"]) == 6
     kept = ET.fromstring(oclc.normalize(marcxml(1, extra=extra), rules=values, cleanup=False))
-    assert kept.find("datafield[@tag='856']") is not None and kept.find("datafield[@tag='090']/subfield").text == "QA 76.73"
+    assert kept.find("datafield[@tag='856']") is not None and kept.find("datafield[@tag='090']/subfield").text == "QA 76.73 L88 2020"
 
 
 def test_normalize_generic_and_nlm_options():
@@ -241,7 +241,7 @@ def test_oclc_book_check_then_create_with_holding_and_item(capsys):
     res = result(name)
     pairs = dict(map(tuple, res["sections"][0]["pairs"]))
     assert "ready to add" in res["summary"] and pairs["In Alma Sandbox"] == "Not in Alma"
-    assert pairs["Rules"] == "UAL (rules version 0)" and pairs["Call number"] == "090 __ $a QA76 $b .K47"
+    assert pairs["Rules"] == "UAL (rules version 0)" and pairs["Call number"] == "090 __ $a QA 76 K47"
     assert pairs["Holding and item"].startswith("HSS / stacks, barcode 3162101, SCORE")
     assert "856" in next(s for s in res["sections"] if s["title"] == "Fields removed by the rules")["items"][0]
     assert alma.bodies == []
@@ -251,7 +251,7 @@ def test_oclc_book_check_then_create_with_holding_and_item(capsys):
     assert bib_path == "bibs" and "<suppress_from_publishing>false" in bib and "Title 20" in bib
     assert hold_path == "bibs/99777000001/holdings" and item_path == "bibs/99777000001/holdings/22777/items"
     f852 = ET.fromstring(hold).find(".//datafield[@tag='852']")
-    assert [(s.get("code"), s.text) for s in f852] == [("b", "HSS"), ("c", "stacks"), ("h", "QA76"), ("i", ".K47")]
+    assert [(s.get("code"), s.text) for s in f852] == [("b", "HSS"), ("c", "stacks"), ("h", "QA 76 K47")]   # no $i
     data = ET.fromstring(item).find("item_data")
     assert data.findtext("barcode") == "3162101" and data.findtext("physical_material_type") == "SCORE"
     assert data.findtext("statistics_note_1") == "NLMO2A" and data.findtext("arrival_date").endswith("Z")
@@ -286,7 +286,8 @@ def test_item_details_are_checked_before_anything_is_offered(capsys):
     name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=CAM",
                    "--set", "barcode=3162101")
     assert run(name) == EXIT_FAILED
-    assert "give the location too" in " ".join(next(s for s in result(name)["sections"] if s["kind"] == "list")["items"])
+    assert "give the location too" in " ".join(next(s for s in result(name)["sections"]
+                                                    if s["title"] == "Holding and item problems")["items"])
     name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=CAM",
                    "--set", "location=x", "--set", "barcode=3162101", "--set", "item_policy=lost")
     assert run(name) == EXIT_FAILED
@@ -513,7 +514,7 @@ def test_already_in_alma_without_a_holding_there_gets_a_new_one(capsys):
     (hold_path, hold), (item_path, _) = alma.bodies
     assert hold_path == "bibs/991555/holdings" and item_path == "bibs/991555/holdings/22777/items"
     f852 = ET.fromstring(hold).find(".//datafield[@tag='852']")
-    assert [(s.get("code"), s.text) for s in f852] == [("b", "HSS"), ("c", "stacks"), ("h", "QA76"), ("i", ".E9")]
+    assert [(s.get("code"), s.text) for s in f852] == [("b", "HSS"), ("c", "stacks"), ("h", "QA76 .E9")]
 
 
 @responses.activate
@@ -561,3 +562,98 @@ def test_print_batch_adds_to_existing_records_and_takes_590_and_date_columns(cap
                      "bibs/991555/holdings/22555/items"]
     assert ET.fromstring(alma.bodies[2][1]).findtext("item_data/arrival_date") == "2026-12-01Z"
     assert ET.fromstring(alma.bodies[3][1]).findtext("item_data/arrival_date") == "2026-12-02Z"   # the form's date
+
+
+
+# ---------------------------------------------------------------- call numbers (cataloguer, 2026-12-18)
+
+
+def call_field(tag, a, b=None, ind1=" ", ind2="4", extra=""):
+    subs = f'<subfield code="a">{a}</subfield>' + (f'<subfield code="b">{b}</subfield>' if b is not None else "")
+    return f'<datafield tag="{tag}" ind1="{ind1}" ind2="{ind2}">{subs}{extra}</datafield>'
+
+
+@pytest.mark.parametrize("tag, a, b, expected", [
+    ("050", "D173", ".E585 2019", "D 173 E585 2019"),
+    ("050", "PS3562.O6195", "H67 2019", "PS 3562 O6195 H67 2019"),
+    ("055", "PS8511.I575", ".S76 1988", "PS 8511 I575 S76 1988"),        # her example says I573: a typo
+    ("050", "PZ7.1.M24", "Un 2015", "PZ 7.1 M24 Un 2015"),
+    ("050", "M1003", ".A75 op.78 1963", "M 1003 A75 op.78 1963"),
+    ("050", "M242", ".A13 no.3 1963", "M 242 A13 no.3 1963"),
+    ("050", "PL720.7", ".N55 2004", "PL 720.7 N55 2004"),
+    ("050", " F1408.2", ".F45 1965", "F 1408.2 F45 1965"),
+    ("050", "HD9717.5.R6", "B33 1967", "HD 9717.5 R6 B33 1967"),
+    ("055", "KF385.ZA2", "B69 2019", "KF 385 ZA2 B69 2019"),
+])
+def test_ual_call_numbers_match_the_cataloguers_examples(tag, a, b, expected):
+    rec = ET.fromstring(f"<record>{call_field(tag, a, b, extra='<subfield code=\"2\">kfmod</subfield>')}</record>")
+    f090, note, checks = oclc.call_number(rec, UAL)
+    assert [(s.get("code"), s.text) for s in f090] == [("a", expected)] and checks == []
+    assert (f090.get("ind1"), f090.get("ind2")) == (" ", " ")
+
+
+def test_050_in_canadian_ranges_gives_way_to_the_055():
+    f055 = call_field("055", "PS8511.I575", ".S76 1988", ind2="3")
+    for a, source in (("PR9199.3.A5", "055"), ("PR9180", "055"), ("PR9199.4", "055"), ("F1001", "055"),
+                      ("F1145.2", "055"), ("PQ3919.3", "055"), ("PR9200", "050"), ("F1146", "050"), ("PS8511", "050")):
+        rec = ET.fromstring(f"<record>{call_field('050', a, 'B1 2000')}{f055}</record>")
+        f090, note, _ = oclc.call_number(rec, UAL)
+        assert note.startswith(f"from {source}"), (a, note)
+    rec = ET.fromstring(f"<record>{call_field('050', 'PR9199.3', 'A5 2000')}</record>")     # no 055: the 050 it is
+    assert oclc.call_number(rec, UAL)[0].findtext("subfield") == "PR 9199.3 A5 2000"
+
+
+def test_ranges_are_checked_on_the_rules_page():
+    from alma_tools import rules
+    with pytest.raises(rules.RulesInvalid) as e:
+        rules.clean(rules.areas()["oclc"], dict(UAL, callnumber_next_ranges=["PR9180-9199.4", "F1145-1001"]))
+    assert "F1145-1001" in e.value.errors["callnumber_next_ranges"]
+
+
+def test_missing_call_number_or_b_is_flagged():
+    _, note, checks = oclc.call_number(ET.fromstring("<record/>"), UAL)
+    assert checks == ["No 050 or 055: no call number; add one in Alma."]
+    f090, _, checks = oclc.call_number(ET.fromstring(f"<record>{call_field('050', 'QA76.73')}</record>"), UAL)
+    assert f090.findtext("subfield") == "QA 76.73" and checks == ["The 050 has no $b: check the call number."]
+
+
+@responses.activate
+def test_book_without_050_is_created_and_flagged(capsys):
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer())
+    mock_worldcat([brief(20)], {"20": marcxml(20)})
+    alma = Posts()
+    name = new_run(capsys, "oclc_book", "--user", "alice", "--set", f"number={ISBN}", "--set", "library=HSS",
+                   "--set", "location=stacks", "--set", "barcode=3162101")
+    assert run(name) == EXIT_OK
+    assert next(s for s in result(name)["sections"] if s["title"] == "Check in Alma afterwards")["items"] == [
+        "No 050 or 055: no call number; add one in Alma."]
+    assert result(name)["actions"]
+    assert run(name, step="create") == EXIT_OK
+    assert [p for p, _ in alma.bodies] == ["bibs", "bibs/99777000001/holdings", "bibs/99777000001/holdings/22777/items"]
+    assert ET.fromstring(alma.bodies[1][1]).find(".//subfield[@code='h']") is None
+    assert "Check in Alma" in [s["title"] for s in result(name, "create")["sections"]]
+
+
+@responses.activate
+def test_print_batch_flags_call_numbers_in_both_sheets(capsys, tmp_path):
+    mock_conf()
+    mock_alma_codes()
+    responses.get(SRU, body=sru_answer())
+    mock_worldcat([brief(20)], {"20": marcxml(20, extra='<datafield tag="020" ind1=" " ind2=" "><subfield code="a">'
+                                                         '9780000000001</subfield></datafield>' + call_field("050", "QA76"))})
+    Posts()
+    wb = openpyxl.Workbook()
+    for row in (["ISBN", "Barcode", "Library", "Location"], ["9780000000001", "111", "HSS", "stacks"]):
+        wb.active.append(row)
+    path = tmp_path / "books.xlsx"
+    wb.save(path)
+    name = new_run(capsys, "oclc_print_batch", "--user", "alice", "--file", f"spreadsheet={path}")
+    assert run(name) == EXIT_OK
+    plan = next(s for s in result(name)["sections"] if s["title"] == "Books")
+    assert plan["columns"][-1] == "Check" and plan["rows"][0][-1] == "The 050 has no $b: check the call number."
+    assert run(name, step="create") == EXIT_OK
+    sheet = openpyxl.load_workbook(run_path(name) / "outputs" / "results.xlsx").active
+    rows = list(sheet.values)
+    assert rows[0][-1] == "Check" and rows[1][-1] == "The 050 has no $b: check the call number."

@@ -77,6 +77,7 @@ class Setting:
     minimum: float | None = None
     maximum: float | None = None
     check_row: Callable[[dict], dict] | None = None  # table: problems with a row, keyed by column
+    check: Callable[[object], str] | None = None      # other types: a problem with the value, or ""
 
     def manifest(self) -> dict:
         return {"name": self.name, "label": self.label, "type": self.type, "help": self.help,
@@ -208,6 +209,8 @@ def clean(area: Area, raw: dict) -> dict:
                 values[s.name] = rows
             else:
                 values[s.name] = _clean_simple(s.type, given, s.choices, s.minimum, s.maximum)
+                if s.check and (problem := s.check(values[s.name])):
+                    errors[s.name] = problem
         except ValueError as e:
             errors[s.name] = str(e)
     if not errors and area.check:
